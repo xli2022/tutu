@@ -721,7 +721,7 @@
     if (!state.view.range) resetView();
 
     var ctx = context();
-    renderFilters(ctx);
+    renderFilters();
     renderBrush(ctx);
     renderKpis(ctx);
     renderTimeline(ctx);
@@ -775,7 +775,7 @@
   }
 
   /* Filter row */
-  function renderFilters(ctx) {
+  function renderFilters() {
     var v = state.view;
     [].forEach.call($("range-presets").querySelectorAll("button"), function (b) {
       b.setAttribute("aria-checked", b.getAttribute("data-range") === v.preset ? "true" : "false");
@@ -1554,7 +1554,7 @@
     clear(host);
     q = q.trim().toLowerCase();
     var opts = C.list.filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) >= 0; });
-    opts.forEach(function (c, i) {
+    opts.forEach(function (c) {
       var b = el("button", "pop-opt", host);
       b.type = "button";
       b.setAttribute("role", "option");

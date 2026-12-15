@@ -469,7 +469,6 @@
   Timeline.prototype.drawStatic = function () {
     var L = this.L, d = this.data, self = this;
     clear(this.gX);
-    var n = d.keys.length;
     // Thin out the labels so they never collide.
     var widest = 0;
     d.labels.forEach(function (l) { widest = Math.max(widest, l.main.length); });

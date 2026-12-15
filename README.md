@@ -53,7 +53,6 @@ JavaScript modules from `file://`, so that needs the page served over http(s).
   accent: ["#8fd4ff", "#1878d4"],   // card thumbnail gradient
   icon: "candy",               // a key of ICONS in assets/hub.js
   cta: "Open",                 // optional button label; defaults to "Play"
-  status: "live",
 }
 ```
 

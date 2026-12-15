@@ -686,7 +686,7 @@ select option { background: #2b1b5e; color: var(--ink); }
 
 /* ── Table view (the accessible twin of a chart) ──────────────────── */
 .table-view { overflow-x: auto; }
-.table-view table, .cat-table, .tx {
+.table-view table, .tx {
   width: 100%;
   border-collapse: collapse;
   font-size: .86rem;
@@ -843,7 +843,6 @@ button.insight:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .rec-when { margin: 0; font-size: .78rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec-amount { font-family: var(--num); font-weight: 700; text-align: right; white-space: nowrap; }
 .rec-amount small { display: block; font-family: var(--font); font-weight: 500; font-size: .74rem; color: var(--ink-3); }
-.rec-more { margin-top: .5rem; }
 
 .link-btn {
   margin-top: .5rem;

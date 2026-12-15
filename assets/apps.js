@@ -11,7 +11,6 @@ window.TUTU_APPS = [
     tags: ["Puzzle", "Single player"],
     accent: ["#ff8a9b", "#e0328f"],
     icon: "candy",
-    status: "live",
   },
   {
     slug: "spendscape",
@@ -24,6 +23,5 @@ window.TUTU_APPS = [
     accent: ["#8ff0e2", "#1878d4"],
     icon: "scape",
     cta: "Open",
-    status: "live",
   },
 ];
