@@ -37,11 +37,15 @@
       "</svg>",
   };
 
-  function card(app) {
+  var ARROW =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+  function card(app, i) {
     var el = document.createElement("article");
     el.className = "app-card";
     el.style.setProperty("--a1", app.accent[0]);
     el.style.setProperty("--a2", app.accent[1]);
+    el.style.setProperty("--i", i);
 
     var href = "apps/" + app.slug + "/";
     var cta = app.cta || "Play";   // games play; tools open
@@ -51,31 +55,49 @@
       })
       .join("");
 
+    // One link per card: the CTA, stretched over the whole card in CSS.
     el.innerHTML =
-      '<a class="app-thumb" href="' + href + '" aria-label="' + cta + " " + app.name + '">' +
+      '<div class="app-thumb">' +
       '<span class="app-thumb-icon">' + (ICONS[app.icon] || "") + "</span>" +
-      "</a>" +
+      "</div>" +
       '<div class="app-body">' +
-      '<h3 class="app-name"><a href="' + href + '">' + app.name + "</a></h3>" +
+      '<h3 class="app-name">' + app.name + "</h3>" +
       '<p class="app-tagline">' + app.tagline + "</p>" +
       '<p class="app-blurb">' + app.blurb + "</p>" +
       '<ul class="tags">' + tags + "</ul>" +
-      '<a class="btn btn-pink app-play" href="' + href + '">' + cta + "</a>" +
+      '<a class="app-cta" href="' + href + '">' +
+      '<span class="app-cta-face">' + cta +
+      '<span class="sr-only"> ' + app.name + "</span>" +
+      '<span class="app-cta-arrow">' + ARROW + "</span></span></a>" +
       "</div>";
     return el;
   }
 
-  function soonCard() {
-    var el = document.createElement("article");
-    el.className = "app-card app-card-soon";
-    el.innerHTML =
-      '<div class="soon-inner">' +
-      '<span class="soon-plus" aria-hidden="true">+</span>' +
-      "<h3>More on the way</h3>" +
-      "<p>tutu is built to hold a whole shelf of small web apps. " +
-      "Next one drops in <code>apps/</code>.</p>" +
-      "</div>";
-    return el;
+  // Cards: a soft spotlight and glowing rim that follow the pointer.
+  function spotlight(el) {
+    el.addEventListener("pointermove", function (e) {
+      var r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", e.clientX - r.left + "px");
+      el.style.setProperty("--my", e.clientY - r.top + "px");
+    });
+  }
+
+  // Hero: the floating candies drift against the pointer, by their --depth.
+  function parallax(hero) {
+    var frame = 0;
+    var x = 0;
+    var y = 0;
+    window.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      x = (e.clientX / window.innerWidth) * 2 - 1;
+      y = (e.clientY / window.innerHeight) * 2 - 1;
+      if (frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        hero.style.setProperty("--px", x.toFixed(3));
+        hero.style.setProperty("--py", y.toFixed(3));
+      });
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -83,14 +105,31 @@
     var apps = window.TUTU_APPS || [];
     if (!grid) return;
 
-    apps.forEach(function (app) {
-      grid.appendChild(card(app));
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    apps.forEach(function (app, i) {
+      var el = card(app, i);
+      grid.appendChild(el);
+      spotlight(el);
     });
-    grid.appendChild(soonCard());
 
     var count = document.getElementById("app-count");
     if (count) {
       count.textContent = apps.length === 1 ? "1 app" : apps.length + " apps";
+    }
+
+    var hero = document.getElementById("hero");
+    if (hero && !still) parallax(hero);
+
+    // The wordmark's letters drop in once; after that, hovering makes them
+    // hop. Without this, leaving the hover would replay the drop-in.
+    var logo = document.querySelector(".logo");
+    var last = document.querySelector(".logo-letters span:last-child");
+    if (logo && last) {
+      last.addEventListener("animationend", function landed() {
+        logo.classList.add("landed");
+        last.removeEventListener("animationend", landed);
+      });
     }
   });
 })();

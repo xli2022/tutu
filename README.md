@@ -14,7 +14,7 @@ index.html                   # the hub: renders a card per app
 .nojekyll                    # serve files as-is; do not run Jekyll
 assets/
   site.css                   # shared design tokens (candy palette, buttons, backdrop)
-  hub.css  hub.js            # hub-only styles + card rendering
+  hub.css  hub.js            # hub-only styles + card rendering, hover and parallax
   apps.js                    # THE APP REGISTRY
   fonts/fredoka-latin.woff2  # self-hosted; no third-party requests
   favicon.svg
@@ -55,7 +55,7 @@ JavaScript modules from `file://`, so that needs the page served over http(s).
   tagline: "One short line",
   blurb: "A sentence or two for the card.",
   tags: ["Puzzle"],
-  accent: ["#8fd4ff", "#1878d4"],   // card thumbnail gradient
+  accent: ["#8fd4ff", "#1878d4"],   // light + deep: thumbnail gradient, tagline, tags, button
   icon: "candy",               // a key of ICONS in assets/hub.js
   cta: "Open",                 // optional button label; defaults to "Play"
 }
