@@ -24,4 +24,17 @@ window.TUTU_APPS = [
     icon: "scape",
     cta: "Open",
   },
+  {
+    slug: "tututodo",
+    name: "Tututodo",
+    tagline: "Your tasks, sorted",
+    blurb:
+      "Lists, due dates, priorities, repeats and quick add that reads \"call mum " +
+      "fri 5pm !!\". Plus a calendar, an Eisenhower matrix, a focus timer and " +
+      "habits. Everything stays in your browser.",
+    tags: ["Productivity", "Planner"],
+    accent: ["#9ff08a", "#12a596"],
+    icon: "check",
+    cta: "Open",
+  },
 ];

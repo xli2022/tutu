@@ -28,6 +28,11 @@ apps/
     vault.js                                    # password-locked storage
     charts.js   sample.js                       # SVG charts, demo statements
     vendor/pdfjs/                               # Mozilla pdf.js, unmodified
+  tututodo/
+    index.html  tututodo.css  tututodo.js       # page, styles, state + wiring
+    dates.js  quickadd.js  model.js             # day maths, quick-add parser, data
+    ui.js  picker.js                            # menus, popovers, drag, date picker
+    calendar.js  matrix.js  focus.js  habits.js # the other four views
 ```
 
 No build step and no external requests: plain static files. The one
@@ -267,6 +272,90 @@ details below the divider) → a day, merchant or search (the transaction list).
 `window.Spendscape` exposes `state()`, `txns()`, `loadSample()`,
 `importText(name, text)`, `setPreset()`, `setGran()`, `setMode()`, `setFocus()`
 and `togglePeriod(isoDate)` for driving the app from a test harness.
+
+### Tututodo
+
+A to-do list and planner in the spirit of TickTick. Tasks live in lists, with
+smart lists for Today, Next 7 Days, Inbox and All; each task can have a due
+date and time, a priority, tags, notes, a checklist and a repeat. Around the
+list sit four more views: a month/week **calendar**, an **Eisenhower matrix**,
+a **focus timer** and a **habit tracker**. It is a plain page: no
+notifications, no install, no account.
+
+**Everything stays in the browser**, in `localStorage` under
+`tutu.tututodo.v1`. The menu saves a backup file
+(`tututodo-YYYY-MM-DD.json`) and restores one, which replaces what is there
+after a confirmation. Open tabs follow each other's saves. The first visit
+starts with a short *Welcome* list that teaches the app by doing.
+
+Every change can be undone: Ctrl/Cmd+Z, or the *Undo* on the toast that
+follows it. That covers ticking, deleting, moving, editing, emptying the
+trash and restoring a backup.
+
+#### Quick add
+
+Details typed into a task's title are read out of it and shown as chips
+before the task is added; a chip's × keeps those words in the title instead.
+
+- **Dates**: `today`, `tomorrow`, `fri`, `next week`, `dec 25`, `25 dec`,
+  `in 3 days`, `next month`. Short weekdays that are also words (`sat`,
+  `sun`, `wed`) need a lead word: `on sat`, `this sun`.
+- **Times**: `5pm`, `17:30`, `at 9` (a bare hour from 1 to 6 means pm),
+  `morning`, `tonight`.
+- **Repeats**: `daily`, `every weekday`, `every mon, wed and fri`,
+  `every 2 weeks`, `every 1st`, `every dec 25`, `every morning`.
+- **Priority** `!high` `!med` `!low`, or `!!!` `!!` `!`; **tags** `#tag`;
+  **list** `~work` (matched by the start of its name).
+
+A bare time lands on the day the view is about (Today, a calendar day, an
+urgent matrix box) and otherwise on its next turn: today if still to come,
+else tomorrow. A new repeat starts on its first turn from that day, skipping
+today when its time has already gone.
+
+#### Repeats
+
+Ticking a repeating task leaves a done copy in Completed and moves the task
+to its next date, with its checklist reset. A repeat counts from the due date,
+or from the day it is done ("Count from the day it's done"); *Skip this time*
+moves on without a done copy.
+
+#### Moving things
+
+Tasks can be dragged with the mouse, or after a long press on touch. Dropped
+into another group of a list (a day, a priority, a list) a task takes that
+group's value; dropped within its own group it changes place, and a list
+sorted by date, priority or title switches to sorting by hand. In the
+sidebar, Today makes a task due today, Next 7 Days due tomorrow, a list or tag
+files it there and the Trash deletes it. Calendar days and matrix boxes are
+drop targets too.
+
+#### Matrix
+
+*Important* means high or medium priority; *urgent* means overdue or due by
+tomorrow. Dropping a task in a box sets its priority (high for *Do first*,
+medium for *Schedule*, low for *Delegate*, none for *Later*); moving it into
+an urgent box makes it due today, and moving it out of one clears its date (a
+repeating task moves on to its first date after tomorrow instead).
+
+#### Focus and habits
+
+The focus timer runs 25-minute focuses with 5-minute breaks and a 15-minute
+break after every fourth, all adjustable, with an optional chime. It keeps
+running when the tab is in the background, shows its time in the tab title,
+and logs each finished focus (and a stopped one of five minutes or more)
+against the task chosen for it. The stats show today, the week, all time and the
+last seven days.
+
+Habits can be daily, on chosen weekdays, or a number of times a week, with a
+daily goal and unit ("8 glasses"). Each day is a ring that fills as it is
+ticked; shift-click or right-click counts back. Streaks count scheduled days,
+or whole weeks for weekly habits, and today's still-open day doesn't break one.
+Today's habits also appear as a strip above the Today list.
+
+`window.Tututodo` exposes `db()`, `state()`, `add(text)`, `parse(text)`,
+`complete(id)`, `open(id)`, `go(route)`, `undo()`, `setNow(ms)` and
+`reset(seeded)` for driving the app from a test harness. `setNow` moves the
+app's clock, for testing the timer, repeats and day changes.
 
 ## Deployment
 

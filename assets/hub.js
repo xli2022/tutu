@@ -22,6 +22,19 @@
       '<path d="M8 82 C24 76 40 80 56 75 S80 72 92 74 V90 H8 Z" fill="#fff"/>' +
       '<path d="M8 82 C24 76 40 80 56 75 S80 72 92 74 V90 H8 Z" fill="url(#hubGloss)"/>' +
       "</g></svg>",
+    // A checklist card: two ticked rows and one still to do.
+    check:
+      '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect x="16" y="12" width="68" height="78" rx="16" fill="url(#hubGloss)"/>' +
+      '<circle cx="34" cy="33" r="7.5" fill="#12a596"/>' +
+      '<path d="M30.4 33.2 L33.2 36 L38 30.8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<rect x="47" y="29.5" width="26" height="7" rx="3.5" fill="rgba(18,165,150,.38)"/>' +
+      '<circle cx="34" cy="52" r="7.5" fill="#12a596"/>' +
+      '<path d="M30.4 52.2 L33.2 55 L38 49.8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<rect x="47" y="48.5" width="20" height="7" rx="3.5" fill="rgba(18,165,150,.38)"/>' +
+      '<circle cx="34" cy="71" r="6.2" fill="none" stroke="#12a596" stroke-width="3"/>' +
+      '<rect x="47" y="67.5" width="24" height="7" rx="3.5" fill="#12a596"/>' +
+      "</svg>",
   };
 
   function card(app) {

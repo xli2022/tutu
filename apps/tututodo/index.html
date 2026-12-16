@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tututodo — tutu</title>
+    <meta name="description" content="A to-do list with lists, tags, checklists, repeating tasks, a calendar, an Eisenhower matrix, a focus timer and habits. Everything stays in your browser." />
+    <meta name="theme-color" content="#2b1b5e" />
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../assets/site.css" />
+    <link rel="stylesheet" href="tututodo.css" />
+  </head>
+  <body>
+    <div class="backdrop"></div>
+
+    <div class="shell" id="shell" data-mode="tasks">
+      <header class="topbar">
+        <a class="back" href="../../" aria-label="Back to tutu"><span aria-hidden="true">&#8592;</span></a>
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <defs>
+              <linearGradient id="tt-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff08a"/><stop offset="1" stop-color="#12a596"/></linearGradient>
+              <linearGradient id="tt-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd9ec"/></linearGradient>
+            </defs>
+            <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#tt-a)"/>
+            <rect x="1" y="1" width="38" height="19" rx="11" fill="#fff" opacity=".18"/>
+            <path d="M11.5 20.5l6 6 11.5-13" fill="none" stroke="url(#tt-b)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h1 class="wordmark brand-name">Tututodo</h1>
+        </div>
+        <div class="search-box" role="search">
+          <span class="ico" data-icon="search" aria-hidden="true"></span>
+          <label class="sr-only" for="search">Search tasks</label>
+          <input type="search" id="search" placeholder="Search tasks" autocomplete="off" spellcheck="false" />
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn search-toggle" id="btn-search" type="button" aria-label="Search"><span class="ico" data-icon="search"></span></button>
+          <button class="icon-btn" id="btn-menu" type="button" aria-label="Settings" aria-haspopup="menu"><span class="ico" data-icon="more"></span></button>
+        </div>
+      </header>
+
+      <nav class="rail" id="rail" aria-label="Views"></nav>
+
+      <aside class="sidebar scroll" id="sidebar" aria-label="Lists"></aside>
+
+      <main class="main" id="main">
+        <section class="mode mode-tasks" id="mode-tasks" aria-labelledby="view-title">
+          <div class="view-head">
+            <button class="icon-btn nav-btn" id="btn-nav" type="button" aria-label="Lists" aria-expanded="false" aria-controls="sidebar"><span class="ico" data-icon="menu"></span></button>
+            <span class="dot view-dot" id="view-dot" hidden></span>
+            <h2 class="view-title" id="view-title">Today</h2>
+            <span class="view-count" id="view-count"></span>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost btn-xs" id="btn-empty-trash" type="button" hidden>Empty trash</button>
+            <button class="icon-btn" id="btn-view-menu" type="button" aria-label="Group and sort" title="Group and sort" aria-haspopup="menu"><span class="ico" data-icon="sort"></span></button>
+          </div>
+
+          <div class="habit-strip" id="habit-strip" hidden></div>
+
+          <form class="quickadd" id="quickadd" autocomplete="off">
+            <div class="qa-row">
+              <span class="qa-plus ico" data-icon="plus" aria-hidden="true"></span>
+              <label class="sr-only" for="qa-input">New task</label>
+              <input id="qa-input" type="text" maxlength="500" enterkeyhint="done" aria-describedby="qa-hint" placeholder="Add a task" />
+              <button class="qa-tool" id="qa-date" type="button" aria-label="Date" title="Date"><span class="ico" data-icon="calendar"></span></button>
+              <button class="qa-tool" id="qa-prio" type="button" aria-label="Priority" title="Priority"><span class="ico" data-icon="flag"></span></button>
+              <button class="qa-tool" id="qa-list" type="button" aria-label="List" title="List"><span class="ico" data-icon="list"></span></button>
+            </div>
+            <div class="qa-chips" id="qa-chips" hidden></div>
+            <p class="sr-only" id="qa-hint">Type details with the task: a date such as tomorrow 5pm, a repeat such as every monday, !high for priority, #tag and ~list.</p>
+          </form>
+
+          <div class="scroll task-scroll" id="task-scroll"></div>
+        </section>
+
+        <section class="mode" id="mode-calendar" aria-label="Calendar" hidden></section>
+        <section class="mode" id="mode-matrix" aria-label="Matrix" hidden></section>
+        <section class="mode" id="mode-focus" aria-label="Focus" hidden></section>
+        <section class="mode" id="mode-habits" aria-label="Habits" hidden></section>
+      </main>
+
+      <aside class="detail" id="detail" aria-label="Task details" hidden></aside>
+    </div>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ── Confirm ─────────────────────────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-confirm" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <h2 class="sheet-title" id="confirm-title"></h2>
+        <p class="sheet-text" id="confirm-text"></p>
+        <div class="sheet-actions sheet-actions-row">
+          <span class="spacer"></span>
+          <button class="btn btn-ghost" value="cancel">Cancel</button>
+          <button class="btn btn-pink" id="confirm-ok" value="ok">OK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ── A list ──────────────────────────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-list" aria-labelledby="list-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close" value="cancel">&#10005;</button></form>
+      <h2 class="sheet-title" id="list-title">New list</h2>
+      <form id="list-form" autocomplete="off">
+        <label class="field"><span>Name</span><input class="field-input" type="text" id="list-name" maxlength="80" placeholder="Groceries" /></label>
+        <div class="field"><span>Colour</span><div class="swatches" id="list-colors" role="radiogroup" aria-label="Colour"></div></div>
+        <div class="sheet-actions sheet-actions-row">
+          <span class="spacer"></span>
+          <button class="btn btn-ghost" type="button" id="list-cancel">Cancel</button>
+          <button class="btn btn-pink" type="submit" id="list-ok">Create list</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ── A habit: editing ───────────────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-habit" aria-labelledby="habit-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close" value="cancel">&#10005;</button></form>
+      <h2 class="sheet-title" id="habit-title">New habit</h2>
+      <form id="habit-form" autocomplete="off"></form>
+    </dialog>
+
+    <!-- ── A habit: its history ───────────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-habit-view" aria-labelledby="habit-view-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close" value="cancel">&#10005;</button></form>
+      <h2 class="sheet-title" id="habit-view-title"></h2>
+      <div id="habit-view-body"></div>
+    </dialog>
+
+    <!-- ── Keyboard ────────────────────────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-keys" aria-labelledby="keys-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="keys-title">Keyboard shortcuts</h2>
+      <dl class="keys">
+        <dt><kbd>N</kbd></dt><dd>Add a task</dd>
+        <dt><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search</dd>
+        <dt><kbd>1</kbd>&ndash;<kbd>5</kbd></dt><dd>Tasks, Calendar, Matrix, Focus, Habits</dd>
+        <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move between tasks</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Open a task</dd>
+        <dt><kbd>Delete</kbd></dt><dd>Move a task to the trash</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close the task, menu or search</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+        <dt><kbd>?</kbd></dt><dd>This list</dd>
+      </dl>
+      <h3 class="keys-sub">Typing details as you add</h3>
+      <dl class="keys">
+        <dt><code>tomorrow 5pm</code></dt><dd>Dates and times: <em>fri</em>, <em>next week</em>, <em>dec 25</em>, <em>in 3 days</em>, <em>at 9</em></dd>
+        <dt><code>every mon</code></dt><dd>Repeats: <em>daily</em>, <em>every weekday</em>, <em>every 2 weeks</em>, <em>every 1st</em></dd>
+        <dt><code>!high</code></dt><dd>Priority: <em>!high</em> <em>!med</em> <em>!low</em>, or <em>!!!</em> <em>!!</em> <em>!</em></dd>
+        <dt><code>#tag</code></dt><dd>Tags, as many as you like</dd>
+        <dt><code>~list</code></dt><dd>A list, by the start of its name</dd>
+      </dl>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span>
+      <button type="button" id="toast-action" hidden></button>
+    </div>
+
+    <input type="file" id="import-file" accept=".json,application/json" hidden />
+
+    <script src="dates.js"></script>
+    <script src="quickadd.js"></script>
+    <script src="model.js"></script>
+    <script src="ui.js"></script>
+    <script src="picker.js"></script>
+    <script src="calendar.js"></script>
+    <script src="matrix.js"></script>
+    <script src="focus.js"></script>
+    <script src="habits.js"></script>
+    <script src="tututodo.js"></script>
+  </body>
+</html>
