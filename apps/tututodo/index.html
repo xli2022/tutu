@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Tututodo — tutu</title>
     <meta name="description" content="A to-do list with lists, tags, checklists, repeating tasks, a calendar, an Eisenhower matrix, a focus timer and habits. Everything stays in your browser." />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#fbf5e6" />
     <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="../../assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../../assets/site.css" />
+    <link rel="stylesheet" href="../../assets/brutal.css" />
     <link rel="stylesheet" href="tututodo.css" />
   </head>
   <body>
@@ -17,14 +19,10 @@
       <header class="topbar">
         <a class="back" href="../../" aria-label="Back to tutu"><span aria-hidden="true">&#8592;</span></a>
         <div class="brand">
-          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-            <defs>
-              <linearGradient id="tt-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
-              <linearGradient id="tt-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e4e4e7"/></linearGradient>
-            </defs>
-            <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#tt-a)"/>
-            <rect x="1" y="1" width="38" height="19" rx="11" fill="#fff" opacity=".18"/>
-            <path d="M11.5 20.5l6 6 11.5-13" fill="none" stroke="url(#tt-b)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg class="brand-mark" viewBox="0 0 42 42" aria-hidden="true">
+            <rect x="5" y="5" width="35.5" height="35.5" rx="10" fill="#111"/>
+            <rect x="1.5" y="1.5" width="35.5" height="35.5" rx="10" fill="#7fe0b6" stroke="#111" stroke-width="3"/>
+            <path d="M11 19.5l6 6 11.5-13" fill="none" stroke="#111" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <h1 class="wordmark brand-name">Tututodo</h1>
         </div>

@@ -10,13 +10,14 @@ The site is served straight from the repository root, so the site files *are*
 the repo:
 
 ```
-index.html                   # the hub: renders a tile per app
+index.html                   # the hub ("Tutu 2U"): renders a card per app
 .nojekyll                    # serve files as-is; do not run Jekyll
 assets/
-  site.css                   # shared design system (surfaces, accent, buttons, backdrop)
-  hub.css  hub.js            # hub-only styles + bento tiles, app previews, spotlight
+  site.css                   # shared design system: Midnight (surfaces, accent, buttons, backdrop)
+  brutal.css                 # Pop theme on top of site.css (hub + Tututodo)
+  hub.css  hub.js            # hub-only styles + app cards, card art, ticker
   apps.js                    # THE APP REGISTRY
-  fonts/geist-latin.woff2    # Geist, self-hosted (OFL: fonts/LICENSE-geist.txt)
+  fonts/                     # Geist + Space Grotesk, self-hosted (OFL: fonts/LICENSE-*.txt)
   favicon.svg
 apps/
   sugarsnap/                 # one folder per app
@@ -44,15 +45,14 @@ JavaScript modules from `file://`, so that needs the page served over http(s).
 
 ## The look
 
-Everything shares one dark, quiet design system in `assets/site.css`:
+Every page links `assets/site.css`, the shared design system. A page can then
+add one theme on top of it. There are two looks:
+
+**Midnight** (`site.css` alone: Sugarsnap, Spendscape)
 
 - **Surfaces**: near-black (`--bg-*`, `--panel*`) with hairline borders
   (`--line`), text in `--text` / `--text-dim`, and `--ink` for text on light
   fills. The backdrop is a faint grid under a glow of the page's accent.
-- **One accent per page**, set as `--accent` in the page's own `:root`:
-  violet on the hub, pink in Sugarsnap, sky in Spendscape, teal in Tututodo.
-  It marks what is selected or focused; other colour carries meaning
-  (priorities, categories, list colours) and comes from the `--c-*` palette.
 - **Type**: Geist, self-hosted. Its figures are tabular where a page asks for
   `font-variant-numeric: tabular-nums`.
 - **Buttons**: `.btn` and `.btn-pink` are the primary action, white on black;
@@ -60,11 +60,31 @@ Everything shares one dark, quiet design system in `assets/site.css`:
   `.btn-blue` a solid accent fill. A variant can set `--btn-1`, `--btn-2`
   (a subtle top-to-bottom fill) and `--btn-fg`.
 
+**Pop** (`site.css` + `brutal.css`: the hub, Tututodo), neo-brutalist
+
+- **Surfaces**: cream paper with a dot grid, white panels, thick black
+  outlines (`--border`) and hard offset shadows. The same token names as
+  Midnight, so a page moves over by linking `brutal.css` after `site.css`.
+- **Flat fills**: `--yellow`, `--coral`, `--sky`, `--mint`, `--lilac`,
+  `--pink`, used whole rather than as tints.
+- **Type**: Space Grotesk, self-hosted.
+- **Buttons**: the same classes, as flat blocks with an outline that press
+  into their shadow: `.btn` / `.btn-pink` black, `.btn-ghost` white,
+  `.btn-yellow` yellow, `.btn-blue` the page's accent. A variant can set
+  `--btn-1` (fill), `--btn-fg` and `--btn-sh` (shadow colour).
+
+Either way, each page sets **one accent**, `--accent`, in its own `:root`:
+yellow on the hub, mint in Tututodo, pink in Sugarsnap, sky in Spendscape.
+It marks what is selected or focused; other colour carries meaning
+(priorities, categories, list colours) and comes from the `--c-*` palette or
+the app's own.
+
 ## Adding an app
 
 1. Create `apps/<slug>/` with its own `index.html`.
-2. Link `../../assets/site.css` to inherit the shared look, set your app's
-   `--accent` in its own `:root`, and link `../../` to get home.
+2. Link `../../assets/site.css` to inherit the shared look (and
+   `../../assets/brutal.css` after it for Pop), set your app's `--accent` in
+   its own `:root`, and link `../../` to get home.
 3. Add one entry to `window.TUTU_APPS` in `assets/apps.js`:
 
 ```js
@@ -74,16 +94,17 @@ Everything shares one dark, quiet design system in `assets/site.css`:
   tagline: "One short line",
   blurb: "A sentence or two for the card.",
   tags: ["Puzzle"],
-  accent: ["#7dd3fc", "#0ea5e9"],   // light + deep: the tile's label and glow on the hub
-  icon: "candy",               // a key of ICONS in assets/hub.js; PREVIEWS may draw a tile picture
+  color: "#8fd3ff",            // optional: the card's colour on the hub
+  icon: "candy",               // a key of ICONS in assets/hub.js; ART may draw the card's picture
   cta: "Open",                 // optional button label; defaults to "Play"
 }
 ```
 
-The hub picks it up automatically: the first app in the registry gets the
-wide tile, the second the tall one, and the rest a tile each. An app whose
-`icon` has no entry in `PREVIEWS` shows its icon on the tile instead. The
-"Why tutu" tile comes last and stretches to fill the rest of the final row.
+The hub picks it up automatically: each app gets a numbered card, in
+registry order, coloured with its `color` (or the next colour of the hub's
+palette). An app whose `icon` has no entry in `ART` shows its icon on the
+card instead, or its initial. The "More on the way" box comes last and
+stretches over the rest of the final row.
 Everything in the repo is published, so there is nothing else to wire up.
 
 ## Apps

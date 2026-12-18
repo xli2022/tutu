@@ -9,7 +9,7 @@ window.TUTU_APPS = [
       "Tap candies off the pile into your tray. Collect three of a kind and " +
       "they pop. Fill all seven slots and it's over — clear the board to win.",
     tags: ["Puzzle", "Single player"],
-    accent: ["#ff8fb1", "#ff4f8b"],
+    color: "#ff7a59",
     icon: "candy",
   },
   {
@@ -20,7 +20,7 @@ window.TUTU_APPS = [
       "Drop in your bank statements (PDF, CSV, OFX, QFX or QIF) and watch your " +
       "spending sort itself into categories over time. Nothing leaves your browser.",
     tags: ["Finance", "Charts"],
-    accent: ["#7dd3fc", "#0ea5e9"],
+    color: "#8fd3ff",
     icon: "scape",
     cta: "Open",
   },
@@ -33,7 +33,7 @@ window.TUTU_APPS = [
       "fri 5pm !!\". Plus a calendar, an Eisenhower matrix, a focus timer and " +
       "habits. Everything stays in your browser.",
     tags: ["Productivity", "Planner"],
-    accent: ["#5eead4", "#14b8a6"],
+    color: "#7fe0b6",
     icon: "check",
     cta: "Open",
   },

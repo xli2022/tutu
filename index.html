@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>tutu — tiny web apps, zero installs</title>
-    <meta name="description" content="tutu is a small collection of self-contained web apps: Sugarsnap, a triple-match puzzle, Spendscape, a private bank-statement explorer, and Tututodo, a to-do list and planner. No installs, no accounts." />
-    <meta name="theme-color" content="#09090b" />
+    <title>Tutu 2U — tiny web apps, zero installs</title>
+    <meta name="description" content="Tutu 2U is a small collection of self-contained web apps: Sugarsnap, a triple-match puzzle, Spendscape, a private bank-statement explorer, and Tututodo, a to-do list and planner. No installs, no accounts." />
+    <meta name="theme-color" content="#fbf5e6" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/brutal.css" />
     <link rel="stylesheet" href="assets/hub.css" />
   </head>
   <body class="hub">
@@ -16,61 +17,73 @@
 
     <div class="page">
       <nav class="nav" aria-label="Site">
-        <a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="26" height="26" />tutu</a>
+        <a class="brand wordmark" href="./"><i aria-hidden="true"></i>tutu</a>
         <div class="nav-links">
-          <a href="#apps">Apps</a>
-          <a class="nav-pill" href="https://github.com/xli2022/tutu">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-            GitHub
-          </a>
+          <a class="nb" href="#apps">Apps</a>
+          <a class="nb nb-yellow" href="https://github.com/xli2022/tutu">GitHub <span aria-hidden="true">↗</span></a>
         </div>
       </nav>
+    </div>
 
-      <main>
+    <main>
+      <div class="page">
         <header class="hero">
-          <p class="badge rise" style="--d:0"><i aria-hidden="true"></i><span><span id="app-count">1 app</span> · all running in your browser</span></p>
-          <h1 class="rise" style="--d:1">Tiny apps.<br />Zero installs.</h1>
-          <p class="sub rise" style="--d:2">
-            A little arcade of self-contained web apps — games and everyday
-            tools that run entirely in your browser. No accounts, no trackers.
-            Just open one.
-          </p>
-          <div class="ctas rise" style="--d:3">
-            <a class="btn" href="#apps">Browse the apps</a>
-            <a class="btn btn-ghost" href="https://github.com/xli2022/tutu">View source</a>
+          <div class="hero-copy">
+            <h1 class="pop" style="--d:0">Tutu <mark>2U</mark></h1>
+            <p class="sub pop" style="--d:1">
+              A little arcade of web apps that run right in your browser.
+              Open one and go — no installs, no accounts, no trackers.
+            </p>
+            <div class="ctas pop" style="--d:2">
+              <a class="btn btn-go" href="#apps">Pick an app <span aria-hidden="true">↓</span></a>
+              <a class="btn btn-ghost" href="https://github.com/xli2022/tutu">View source</a>
+            </div>
+          </div>
+          <div class="stickers" aria-hidden="true">
+            <span class="sticker s1"><span><b id="app-count">3</b><span id="app-count-label">apps on<br />the shelf</span></span></span>
+            <span class="sticker s2">No sign-up</span>
+            <span class="sticker s3">100% browser</span>
           </div>
         </header>
+      </div>
 
+      <div class="ticker" id="ticker">
+        <div class="ticker-band">
+          <div class="ticker-track">
+            <ul class="ticker-group" aria-label="Why tutu">
+              <li>No installs</li>
+              <li>No accounts</li>
+              <li>No trackers</li>
+              <li>Your data stays in your browser</li>
+            </ul>
+          </div>
+          <button class="ticker-toggle" type="button" aria-pressed="false" hidden>
+            <span class="sr-only">Pause the ticker</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="page">
         <section id="apps" class="apps" aria-labelledby="apps-title">
           <h2 id="apps-title" class="sr-only">Apps</h2>
-          <div class="bento" id="app-grid">
-            <!-- App tiles are rendered here by hub.js; this one stays. -->
-            <aside class="tile tile-perks" aria-labelledby="perks-title">
-              <div class="perks-body">
-                <div>
-                  <p class="label">Why tutu</p>
-                  <h3 id="perks-title">Private by design.</h3>
-                </div>
-                <ul class="perks">
-                  <li>No installs</li>
-                  <li>No accounts</li>
-                  <li>No trackers</li>
-                  <li>Your data stays in your browser</li>
-                </ul>
+          <div class="cards" id="app-grid">
+            <!-- App cards are rendered here by hub.js, before this one. -->
+            <div class="soon">
+              <div class="soon-in">
+                <p><span class="num" id="soon-num">04</span> <strong>More on the way.</strong> The next app drops in <code>apps/</code>.</p>
+                <span class="soon-plus" aria-hidden="true"></span>
+                <a href="https://github.com/xli2022/tutu">Follow along on GitHub <span aria-hidden="true">→</span></a>
               </div>
-            </aside>
-          </div>
-
-          <div class="soon">
-            <p><strong>More on the way.</strong> The next app drops in <code>apps/</code>.</p>
-            <a href="https://github.com/xli2022/tutu">Follow along on GitHub <span aria-hidden="true">→</span></a>
+            </div>
           </div>
         </section>
-      </main>
+      </div>
+    </main>
 
+    <div class="page">
       <footer class="site-foot">
         <p>tutu · a static site on GitHub Pages</p>
-        <a href="https://github.com/xli2022/tutu">Source on GitHub</a>
+        <a href="https://github.com/xli2022/tutu">Source on GitHub <span aria-hidden="true">↗</span></a>
       </footer>
     </div>
 

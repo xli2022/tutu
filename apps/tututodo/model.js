@@ -31,8 +31,8 @@
   var D = kit.dates;
 
   var COLORS = {
-    pink: "#ffa8d8", red: "#ff8a9b", orange: "#ffbe6b", yellow: "#ffe680",
-    green: "#9ff08a", teal: "#8ff0e2", blue: "#8fd4ff", purple: "#c9a6ff"
+    pink: "#ff9fcb", red: "#ff7a7a", orange: "#ffa94d", yellow: "#ffd23f",
+    green: "#a6e36a", teal: "#7fe0b6", blue: "#8fd3ff", purple: "#b9a7ff"
   };
   var COLOR_KEYS = Object.keys(COLORS);
 

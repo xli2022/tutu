@@ -15,7 +15,8 @@
 
 /* ── tutu shared design system ─────────────────────────────────────────
    Midnight: near-black surfaces, hairline borders, one accent per app.
-   Used by the hub and by every app; an app sets its own --accent.      */
+   Linked by every page; a page sets its own --accent. brutal.css, linked
+   after this, swaps in the Pop look (the hub and Tututodo use it).     */
 
 :root {
   /* Colour palette — each hue has a light (1) and deep (2) stop. These

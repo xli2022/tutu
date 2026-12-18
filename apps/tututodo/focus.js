@@ -360,12 +360,11 @@
     ring.setAttribute("viewBox", "0 0 120 120");
     ring.setAttribute("class", "ring ring-" + s.phase);
     ring.setAttribute("aria-hidden", "true");
+    // Mint while focusing, sky blue on a break.
     ring.innerHTML =
-      '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">' +
-      (s.phase === "focus" ? '<stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#14b8a6"/>' : '<stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0ea5e9"/>') +
-      "</linearGradient></defs>" +
+      '<circle class="ring-edge" cx="60" cy="60" r="52"/>' +
       '<circle class="ring-track" cx="60" cy="60" r="52"/>' +
-      '<circle class="ring-arc" cx="60" cy="60" r="52" stroke="url(#ringGrad)" stroke-dasharray="' + RING + '" stroke-dashoffset="' + (RING * (1 - ms / len)) + '" transform="rotate(-90 60 60)"/>';
+      '<circle class="ring-arc" cx="60" cy="60" r="52" stroke="' + (s.phase === "focus" ? "#7fe0b6" : "#8fd3ff") + '" stroke-dasharray="' + RING + '" stroke-dashoffset="' + (RING * (1 - ms / len)) + '" transform="rotate(-90 60 60)"/>';
 
     var dots = h("div.rounds", { "aria-label": "Round " + ((s.round || 0) % st.every + (s.phase === "focus" ? 1 : 0)) + " of " + st.every });
     var done = (s.round || 0) % st.every;

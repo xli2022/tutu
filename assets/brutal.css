@@ -1,0 +1,110 @@
+/* Space Grotesk (variable, latin subset), SIL Open Font License — see
+   fonts/LICENSE-space-grotesk.txt. Self-hosted like Geist in site.css. */
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("fonts/space-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ── Pop: the neo-brutalist theme ─────────────────────────────────────
+   Load after site.css. Cream paper, thick black outlines, flat colours
+   and hard offset shadows. It keeps site.css's token names, so a page
+   moves over by linking this file; it sets its own --accent as before. */
+
+:root {
+  /* Flat fills */
+  --cream: #fbf5e6;
+  --paper: #ffffff;
+  --yellow: #ffd23f;
+  --coral: #ff7a59;
+  --sky: #8fd3ff;
+  --mint: #7fe0b6;
+  --lilac: #b9a7ff;
+  --pink: #ff9fcb;
+
+  --accent: var(--yellow);
+
+  /* Surfaces */
+  --bg-1: var(--cream);
+  --bg-2: #f6eed9;
+  --bg-3: #efe5cb;
+  --panel: var(--paper);
+  --panel-solid: var(--paper);
+  --panel-border: #111;
+  --line: rgba(17, 17, 17, .14);
+
+  --text: #111;
+  --text-dim: #4b4840;
+  --ink: #111;
+
+  /* Outlines and hard shadows */
+  --bw: 2.5px;
+  --border: var(--bw) solid var(--ink);
+  --shadow-hard: 5px 5px 0 var(--ink);
+  --shadow-lift: 5px 5px 0 var(--ink);
+  --shadow-soft: 3px 3px 0 var(--ink);
+
+  --r-sm: 8px; --r-md: 14px; --r-lg: 20px;
+
+  --font: "Space Grotesk", "Geist", ui-sans-serif, system-ui, -apple-system,
+          "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  color-scheme: light;
+}
+
+body {
+  font-weight: 450;
+  color: var(--text);
+  background-color: var(--cream);
+}
+
+::selection { background: var(--yellow); color: var(--ink); }
+
+/* Backdrop: cream paper with a dot grid. */
+.backdrop {
+  background-color: var(--cream);
+  background-image: radial-gradient(rgba(17, 17, 17, .14) 1.2px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+.backdrop::after { display: none; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────
+   Flat fills with a black outline and a hard shadow that the button
+   presses into. The plain button and .btn-pink are the primary action
+   (black); .btn-ghost is white; .btn-yellow and .btn-blue are colour.
+   A variant sets --btn-1 (fill), --btn-fg (text) and --btn-sh (shadow). */
+.btn {
+  --btn-1: var(--ink);
+  --btn-2: var(--btn-1);
+  --btn-fg: #fff;
+  --btn-sh: var(--ink);
+  border: var(--border);
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  background: var(--btn-1);
+  box-shadow: 4px 4px 0 var(--btn-sh);
+  transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.btn:hover { filter: none; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--btn-sh); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--btn-sh); }
+.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.btn[disabled] { opacity: .5; filter: none; box-shadow: none; transform: none; }
+
+.btn-pink   { --btn-1: var(--ink); --btn-fg: #fff; }
+.btn-blue   { --btn-1: var(--accent); --btn-fg: var(--ink); }
+.btn-yellow { --btn-1: var(--yellow); --btn-fg: var(--ink); box-shadow: 4px 4px 0 var(--btn-sh); }
+.btn-ghost  { --btn-1: var(--paper); --btn-fg: var(--ink); box-shadow: 4px 4px 0 var(--btn-sh); }
+.btn-ghost:hover { --btn-1: var(--paper); }
+
+.wordmark {
+  font-weight: 700;
+  letter-spacing: -.045em;
+  background: none;
+  color: var(--ink);
+}
