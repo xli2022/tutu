@@ -29,9 +29,9 @@
   var PALETTE = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"];
   var OTHER_COLOR = "#a39e93";
   var LONE_COLOR = "#c3b8ef";
-  var FLOW_COLORS = { income: "#8fd4ff", spent: "#ffbe6b", net: "#fff7fb" };
+  var FLOW_COLORS = { income: "#8fd4ff", spent: "#ffbe6b", net: "#ededef" };
   var SANKEY_COLORS = { source: "#b9aef0", saved: "#9ff08a", deficit: "#ff8a9b" };
-  var HEAT = ["#622243", "#8f2e60", "#ba3f7f", "#e05b9e", "#f886bb"];
+  var HEAT = ["#0b3550", "#0c5379", "#0a74a8", "#1d9bd8", "#7dd3fc"];
   var PRESET_MONTHS = { "3m": 3, "6m": 6, "12m": 12 };
   var CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SEK", "NOK", "DKK", "PLN", "CZK", "SGD", "HKD", "MXN", "BRL", "ZAR"];
   var MAX_FILE = 25 * 1024 * 1024;
@@ -857,7 +857,7 @@
       var f = ctx.focus, mine = k.byCat[f] || 0, prev = k.prev ? k.prev.byCat[f] || 0 : null;
       var row = catRows.byCat[f] || catRows.keys.map(function () { return 0; });
       tiles = [
-        { id: "spent", label: "Spent on " + catName(f), icon: catIcon(f), value: mine, fmt: moneyR, delta: deltaOf(mine, prev, true), spark: row, color: colorFor(f) || LONE_COLOR, glow: "rgba(255,168,216,.2)" },
+        { id: "spent", label: "Spent on " + catName(f), icon: catIcon(f), value: mine, fmt: moneyR, delta: deltaOf(mine, prev, true), spark: row, color: colorFor(f) || LONE_COLOR, glow: "rgba(56,189,248,.2)" },
         { id: "share", label: "Share of spending", icon: "🥧", value: k.spent ? mine / k.spent : 0, fmt: pct, note: "of " + moneyR(k.spent) + " spent", glow: "rgba(143,212,255,.18)" },
         { id: "count", label: "Transactions", icon: "🧾", value: k.countByCat[f] || 0, fmt: function (v) { return Math.round(v).toLocaleString(); }, note: k.countByCat[f] ? "about " + moneyR(mine / k.countByCat[f]) + " each" : "", glow: "rgba(255,230,128,.16)" },
         { id: "avg", label: "Per month", icon: "🗓️", value: k.months >= 0.9 ? mine / k.months : mine, fmt: moneyR, note: k.months >= 0.9 ? "over " + monthsText(k.months) : "in this stretch", glow: "rgba(159,240,138,.16)" }

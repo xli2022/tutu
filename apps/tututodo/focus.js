@@ -362,7 +362,7 @@
     ring.setAttribute("aria-hidden", "true");
     ring.innerHTML =
       '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">' +
-      (s.phase === "focus" ? '<stop offset="0" stop-color="#ffa8d8"/><stop offset="1" stop-color="#e0328f"/>' : '<stop offset="0" stop-color="#8ff0e2"/><stop offset="1" stop-color="#12a596"/>') +
+      (s.phase === "focus" ? '<stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#14b8a6"/>' : '<stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0ea5e9"/>') +
       "</linearGradient></defs>" +
       '<circle class="ring-track" cx="60" cy="60" r="52"/>' +
       '<circle class="ring-arc" cx="60" cy="60" r="52" stroke="url(#ringGrad)" stroke-dasharray="' + RING + '" stroke-dashoffset="' + (RING * (1 - ms / len)) + '" transform="rotate(-90 60 60)"/>';
