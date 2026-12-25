@@ -184,5 +184,37 @@
     return lines.join("\n") + "\n";
   }
 
-  kit.sample = { generate: generate };
+  /* A household to plan with: three people, who tends to buy what, pocket
+     money, two savings goals and a plan made four months ago, so that the
+     saving-up envelopes have had time to fill. */
+  function household(state, P, today) {
+    var key = kit.analysis.keyOf(today, "month");
+    state.people = [
+      { id: "mia", name: "Mia", pocket: 260 },
+      { id: "leo", name: "Leo", pocket: 220 },
+      { id: "kai", name: "Kai", pocket: 60 }
+    ];
+    state.who.merchants = {
+      "blue bottle coffee": "mia", "sweetgreen": "mia", "sephora": "mia", "ritual coffee roasters": "mia", "safeway": "mia", "great clips": "leo",
+      "starbucks": "leo", "chipotle": "leo", "uber": "leo", "chevron": "leo", "uber eats": "leo", "trader joe's": "leo", "the home depot": "leo",
+      "amc theatres": "kai", "target": "kai", "tartine bakery": "mia"
+    };
+    var v = P.emptyVersion();
+    v.income = 5560;
+    v.split = { needs: 3580, wants: 1280, savings: 700 };
+    v.limits = {
+      housing: 2150, groceries: 520, transport: 380, utilities: 270, insurance: 130, health: 60, pets: 70,
+      dining: 440, shopping: 330, travel: 180, entertainment: 70, gifts: 60, home: 60, personal: 40, cash: 60
+    };
+    v.kinds = { home: "saveup" };
+    v.goals = [
+      { id: "rainy", name: "Rainy day", icon: "☔", monthly: 400, target: 6000, have: 1900 },
+      { id: "summer", name: "Summer trip", icon: "🏖️", monthly: 300, target: 2400, have: 300 }
+    ];
+    P.edit(state.plan, key - 4, v);
+    for (var k = key - 4; k < key; k++) state.plan.put[k] = { rainy: 400, summer: 300 };
+    state.plan.put[key] = { rainy: 400 };
+  }
+
+  kit.sample = { generate: generate, household: household };
 })(window.SpendscapeKit = window.SpendscapeKit || {});

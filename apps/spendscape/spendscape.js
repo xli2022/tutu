@@ -3,11 +3,13 @@
 
    Files are read with FileReader and never leave the page. Parsing lives
    in formats.js, categorising in categories.js, the numbers in analysis.js
-   and the drawing in charts.js; this file holds the state, wires the page
-   together and remembers what the user asked it to.
+   and the drawing in charts.js; the budget is worked out in plan.js and
+   shown by planview.js. This file holds the state, draws the Spending
+   tab, wires the page together and remembers what the user asked it to.
 
    Filters, in the order they narrow things down:
      account   one account or all of them (top bar)
+     who       one person's purchases, once the household has people
      range     the stretch of time every chart covers (presets or brush)
      focus     one category: every chart narrows to it
      period    a month/week/quarter opened from a chart: the details
@@ -35,6 +37,7 @@
   var PRESET_MONTHS = { "3m": 3, "6m": 6, "12m": 12 };
   var CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SEK", "NOK", "DKK", "PLN", "CZK", "SGD", "HKD", "MXN", "BRL", "ZAR"];
   var MAX_FILE = 25 * 1024 * 1024;
+  var HAND_ACCOUNT = "Added by hand";
 
   function $(id) { return document.getElementById(id); }
 
@@ -74,8 +77,13 @@
     rules: {},          // merchant key -> category, made by the user
     overrides: {},      // transaction id -> category, made by the user
     layouts: {},        // CSV header signature -> column mapping the user fixed
-    prefs: { gran: "month", mode: "bars", hidden: {}, currency: "", remember: true, account: "", preset: "" },
+    plan: kit.plan.empty(),                            // the budget: see plan.js
+    people: [],                                        // { id, name, pocket }
+    who: { txns: {}, merchants: {}, accounts: {} },    // whose it was -> person id, or "ours"
+    hand: [],                                          // purchases typed in: { id, date, amount, desc, cat, who, same, not }
+    prefs: { gran: "month", mode: "bars", hidden: {}, currency: "", remember: true, account: "", preset: "", tab: "plan", tone: "hype" },
     view: {
+      who: null,
       range: null, preset: "12m", focus: null, period: null, day: null, merchant: null,
       search: "", sort: { key: "date", dir: -1 }, limit: 50, merchantsAll: false, catsAll: false,
       timelineTable: false, cashflowTable: false
@@ -87,8 +95,8 @@
 
   /* ── Storage ─────────────────────────────────────────────────────── */
   // Version 3: everything Spendscape keeps about the user's money (the
-  // statements, their category changes and the column layouts they fixed)
-  // is sealed in a vault locked with a password they choose, and nothing
+  // statements, their category changes, the plan, the household, what they
+  // typed in and the column layouts they fixed) is sealed in a vault locked with a password they choose, and nothing
   // about their money is kept without one. Only display choices stay
   // readable. Versions 1 and 2 kept it all readable: such data is loaded
   // and the user asked to lock it.
@@ -142,7 +150,7 @@
 
   function prefsJson() {
     var p = state.prefs;
-    return JSON.stringify({ gran: p.gran, mode: p.mode, hidden: p.hidden, currency: p.currency, remember: p.remember, preset: p.preset });
+    return JSON.stringify({ gran: p.gran, mode: p.mode, hidden: p.hidden, currency: p.currency, remember: p.remember, preset: p.preset, tab: p.tab, tone: p.tone });
   }
 
   function isEmpty(o) {
@@ -150,8 +158,22 @@
     return true;
   }
 
-  // Display choices always; the statements, category changes and layouts
-  // only sealed in the open vault. If the browser's storage is full, the
+  // Only the sample is loaded: whatever is planned on it is play.
+  function isDemo() {
+    return state.files.length > 0 && state.files.every(function (f) { return f.sample; });
+  }
+
+  function noPlanner() {
+    return kit.plan.isEmpty(state.plan) && !state.people.length && !state.hand.length;
+  }
+
+  // Whether there is anything of the user's own worth keeping.
+  function hasOwn() {
+    return !isDemo() && (state.files.length > 0 || !noPlanner());
+  }
+
+  // Display choices always; the statements, the plan, category changes and
+  // layouts only sealed in the open vault. If the browser's storage is full, the
   // biggest statements are left out until the rest fit.
   function writeStore() {
     // Locked, or older readable data not yet locked: what is stored stays.
@@ -161,7 +183,8 @@
       return '{"v":' + STORE_VERSION + ',"prefs":' + prefs + (sealed ? ',"vault":' + JSON.stringify(sealed) : "") + "}";
     };
     var kept = state.files.filter(function (f) { return !f.sample; });
-    var nothing = !kept.length && isEmpty(state.rules) && isEmpty(state.overrides) && isEmpty(state.layouts);
+    var planned = !isDemo() && !noPlanner();
+    var nothing = !kept.length && !planned && isEmpty(state.rules) && isEmpty(state.overrides) && isEmpty(state.layouts);
     if (!vault || !state.prefs.remember || nothing) {
       var plain = envelope(null);
       if (plain !== lastSaved) {
@@ -171,8 +194,11 @@
       return Promise.resolve([]);
     }
     var head = '{"rules":' + JSON.stringify(state.rules) + ',"overrides":' + JSON.stringify(state.overrides) +
-      ',"layouts":' + JSON.stringify(state.layouts) + ',"files":[';
-    var parts = kept.map(storedForm), left = [], key = vault;
+      ',"layouts":' + JSON.stringify(state.layouts) +
+      (planned ? ',"plan":' + JSON.stringify(state.plan) + ',"people":' + JSON.stringify(state.people) +
+        ',"who":' + JSON.stringify(state.who) + ',"hand":' + JSON.stringify(state.hand) : "") + ',"files":[';
+    var parts = kept.map(storedForm), left = [], key = vault, shown = {};
+    state.people.concat(state.hand).forEach(function (x) { shown[x.id] = true; });
     function attempt() {
       var body = head + parts.join(",") + "]}", what = prefs + "\n" + body;
       if (what === lastSaved) return Promise.resolve();
@@ -192,6 +218,7 @@
         }
         lastSaved = what;
         kept.forEach(function (f) { f.saved = true; });
+        if (planned) stored = shown;
       });
     }
     return attempt().then(function () {
@@ -314,7 +341,7 @@
   function importFiles(list) {
     var files = [].slice.call(list || []);
     if (!files.length) return;
-    if (locked) { toast("Unlock your statements first."); return; }
+    if (locked) { toast("Unlock Spendscape first."); return; }
     importing = importing.then(function () {
       startBatch();
       return Promise.all(files.map(function (f) {
@@ -520,20 +547,32 @@
     }
     var b = batch;
     batch = null;
-    var before = state.all.length;
+    // The user's own statements take over from the sample and what was
+    // planned on it: made-up pay has no place in a real budget.
+    var over = b.files && state.files.some(function (f) { return f.sample; }) && state.files.some(function (f) { return !f.sample; });
+    if (over) {
+      state.files = state.files.filter(function (f) { return !f.sample; });
+      resetPlanner();
+      state.all = [];
+    }
+    var before = state.all.length, paired = Object.keys(matched.pairs).length;
     rebuild();
+    paired = Object.keys(matched.pairs).length - paired;
     if (b.files) {
       if (!before) resetView();
       else clampView();
     }
     render(true);
-    var gained = state.all.length - before;
+    // A line that was typed in before isn't one more, but it did arrive.
+    var gained = state.all.length - before + paired;
     var msg = [];
     if (b.files) {
       msg.push("Added " + gained.toLocaleString() + " transaction" + (gained === 1 ? "" : "s") + " from " + b.files + " file" + (b.files === 1 ? "" : "s") + ".");
       var skipped = b.added - gained;
       if (skipped > 0) msg.push(skipped.toLocaleString() + " already-imported duplicates were skipped.");
+      if (paired > 0) msg.push(paired === 1 ? "One matched what you'd typed in." : paired + " matched what you'd typed in.");
     }
+    if (over) msg.push("The sample data is gone.");
     if (b.verified) msg.push(b.verified === 1 ? "The statement's own totals check out." : "All " + b.verified + " statements' own totals check out.");
     if (b.dupFiles) msg.push(b.dupFiles === 1 ? "That file is already in." : b.dupFiles + " files were already in.");
     msg = msg.concat(b.problems);
@@ -545,17 +584,49 @@
   }
 
   function loadSample() {
-    var files = kit.sample.generate(new Date());
+    var d = F.ymd(today()), files = kit.sample.generate(new Date(d.y, d.m - 1, d.d));
     startBatch();
     files.forEach(function (f) { f.sample = true; ingest(f); });
+    // A household to go with it, unless the user has one of their own.
+    if (noPlanner()) kit.sample.household(state, kit.plan, today());
     continueBatch();
+  }
+
+  // Planning done in this tab and not in the vault yet, to put on top of
+  // what a vault (perhaps another tab's) turns out to hold.
+  var stored = {};
+  function unsavedPlanner(demo) {
+    var fresh = function (x) { return !demo && !stored[x.id]; };
+    return { plan: demo ? kit.plan.empty() : state.plan, who: demo ? null : state.who, people: state.people.filter(fresh), hand: state.hand.filter(fresh) };
+  }
+
+  function mergePlanner(own) {
+    var has = {};
+    state.people.concat(state.hand).forEach(function (x) { has[x.id] = true; });
+    if (kit.plan.isEmpty(state.plan)) state.plan = own.plan;
+    if (own.people.length && own.who && !state.people.length) state.who = own.who;
+    state.people = state.people.concat(own.people.filter(function (p) { return !has[p.id]; }));
+    state.hand = state.hand.concat(own.hand.filter(function (h) { return !has[h.id]; }));
+  }
+
+  function resetPlanner() {
+    state.plan = kit.plan.empty();
+    state.people = [];
+    state.who = { txns: {}, merchants: {}, accounts: {} };
+    state.hand = [];
+    state.view.who = null;
+    matched = { pairs: {}, by: {}, asks: [] };
+    planner.reset();
   }
 
   /* Rebuild the resolved transaction list from the files. A transaction's
      id comes from its date, amount and description plus how many times
      that same trio has already appeared in its file, so re-importing an
      overlapping statement adds only what is new, while two identical
-     coffees on one day both survive. */
+     coffees on one day both survive. Purchases typed in join the list
+     unless a statement has them too: then its line stands, with the
+     category and person that were typed. */
+  var matched = { pairs: {}, by: {}, asks: [] };
   function rebuild() {
     var seen = {}, out = [];
     state.files.forEach(function (f) {
@@ -574,6 +645,15 @@
         });
       });
     });
+    matched = kit.plan.reconcile(state.hand, out);
+    out.forEach(function (t) { t.typed = matched.by[t.id] || null; });
+    state.hand.forEach(function (h) {
+      if (matched.pairs[h.id]) return;
+      out.push({
+        id: h.id, file: "_hand", account: HAND_ACCOUNT, date: h.date, amount: h.amount, desc: h.desc, memo: "", bankCat: "",
+        merchant: h.desc, key: h.desc.toLowerCase(), auto: h.cat, source: "hand", typed: h
+      });
+    });
     out.sort(function (a, b) { return b.date - a.date || a.amount - b.amount; });
     state.all = out;
     updateCurrency();
@@ -582,15 +662,23 @@
     if (state.prefs.account && accounts.indexOf(state.prefs.account) < 0) state.prefs.account = "";
   }
 
-  // Apply the user's rules and overrides on top of the automatic picks.
+  // Apply the user's rules and overrides on top of the automatic picks,
+  // and work out whose each purchase was: said so for that one, typed with
+  // it, said so for its merchant, or its card's owner.
   function recategorize(keepColors) {
+    var names = {}, w = state.who;
+    state.people.forEach(function (p) { names[p.id] = true; });
     state.all.forEach(function (t) {
-      var cat = state.overrides[t.id] || state.rules[t.key] || t.auto;
+      var typed = t.typed && t.typed.cat !== "uncategorized" ? t.typed.cat : "";
+      var who = w.txns[t.id] || t.typed && t.typed.who || w.merchants[t.key] || w.accounts[t.account] || "";
+      t.who = names[who] ? who : "";
+      var cat = state.overrides[t.id] || typed || state.rules[t.key] || t.auto;
       if (!C.byId[cat]) cat = t.auto;
       t.cat = cat;
       t.kind = C.kindOf(cat);
-      t.how = state.overrides[t.id] ? "you" : state.rules[t.key] ? "rule" : t.source;
+      t.how = state.overrides[t.id] ? "you" : typed ? "hand" : state.rules[t.key] ? "rule" : t.source;
     });
+    facts = null;
     assignColors(keepColors);
   }
 
@@ -619,8 +707,33 @@
   }
 
   function baseTxns() {
-    var acct = state.prefs.account;
-    return acct ? state.all.filter(function (t) { return t.account === acct; }) : state.all;
+    var acct = state.prefs.account, who = state.view.who;
+    if (!acct && who === null) return state.all;
+    return state.all.filter(function (t) { return (!acct || t.account === acct) && (who === null || t.who === who); });
+  }
+
+  // Today, as a day number. Tests can set it.
+  var fakeToday = null;
+  function today() {
+    if (fakeToday !== null) return fakeToday;
+    var d = new Date();
+    return F.dayOf(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+
+  // Worked out once for all the data, until it changes.
+  var facts = null;
+  function wholeFacts() {
+    if (!facts || facts.all !== state.all) {
+      var data = A.extent(state.all);
+      facts = { all: state.all, data: data, recurring: A.recurring(state.all, data) };
+    }
+    return facts;
+  }
+
+  // Whether this locale writes the day before the month.
+  function dayFirst() {
+    try { return new Intl.DateTimeFormat().formatToParts(new Date()).filter(function (p) { return p.type === "day" || p.type === "month"; })[0].type === "day"; }
+    catch (e) { return false; }
   }
 
   /* ── Ranges ──────────────────────────────────────────────────────── */
@@ -643,7 +756,7 @@
     if (!preset) preset = ext && ext.to - ext.from > 400 ? "12m" : "all";
     v.preset = preset;
     v.range = presetRange(preset, ext);
-    v.focus = v.period = v.day = v.merchant = null;
+    v.focus = v.period = v.day = v.merchant = v.who = null;
     v.search = "";
     $("tx-search").value = "";
     v.limit = 50;
@@ -704,21 +817,36 @@
   function render(fresh) {
     $("locked").hidden = !locked;
     document.querySelector(".topbar-actions").hidden = !!locked;
+    var some = !locked && (state.all.length > 0 || state.files.length > 0 || !noPlanner()), tab = state.prefs.tab;
+    $("tabs").hidden = !some;
+    $("app").classList.toggle("has-tabs", some);
+    ["plan", "us", "wrapped"].forEach(function (t) { $("tab-" + t).hidden = !some || tab !== t; });
+    [].forEach.call($("tabs").querySelectorAll("[data-tab]"), function (b) {
+      if (b.getAttribute("data-tab") === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    $("btn-purchase").hidden = !some;
+    $("btn-add").classList.toggle("btn-pink", !some);
+    $("btn-add").classList.toggle("btn-ghost", some);
     if (locked) {
-      $("welcome").hidden = $("dash").hidden = true;
+      $("welcome").hidden = $("dash").hidden = $("spend-empty").hidden = true;
       renderFoot();
       return;
     }
-    var has = state.all.length > 0;
-    $("welcome").hidden = has;
+    var has = state.all.length > 0 && tab === "spending";
+    $("welcome").hidden = some;
     $("dash").hidden = !has;
+    $("spend-empty").hidden = !(some && tab === "spending" && !state.all.length);
     $("btn-files").hidden = !state.files.length;
     $("files-count").textContent = String(state.files.length);
     document.querySelector(".files-word").textContent = state.files.length === 1 ? " file" : " files";
     $("btn-files").setAttribute("aria-label", state.files.length + (state.files.length === 1 ? " statement file" : " statement files") + ": manage");
     renderFoot();
+    if (some && tab !== "spending") planner.render(tab, fresh);
     if (!has) { save(); return; }
     if (!state.view.range) resetView();
+    // One person's purchases, or one account's, can be none at all.
+    if (!baseTxns().length) { state.view.who = null; state.prefs.account = ""; }
+    if (state.view.range.to < state.view.range.from) resetView();
 
     var ctx = context();
     renderFilters();
@@ -768,8 +896,7 @@
 
   function renderFoot() {
     var n = $("foot-memory");
-    var mine = state.files.some(function (f) { return !f.sample; });
-    n.textContent = locked || !mine ? "" : vault && state.prefs.remember
+    n.textContent = locked || !hasOwn() ? "" : vault && state.prefs.remember
       ? "They are kept in this browser, locked with your password; change that from the ⋯ menu."
       : "They aren't kept after this tab closes.";
   }
@@ -795,6 +922,14 @@
       o.value = a;
     });
     sel.value = state.prefs.account;
+
+    var whoSel = $("who-filter");
+    $("who-wrap").hidden = !state.people.length;
+    clear(whoSel);
+    [["*", "Everyone"], ["", "Together"]].concat(state.people.map(function (p) { return [p.id, p.name]; })).forEach(function (o) {
+      el("option", null, whoSel, o[1]).value = o[0];
+    });
+    whoSel.value = v.who === null ? "*" : v.who;
 
     var host = $("active-filters");
     clear(host);
@@ -1399,6 +1534,10 @@
       if (y !== endYear) el("small", null, d, " " + y);
       var m = el("td", null, tr);
       el("span", "tx-merchant", m, t.merchant);
+      if (t.who) {
+        planner.avatar(m, t.who, "is-tiny");
+        el("span", "sr-only", m, " (" + planner.person(t.who).name + ")");
+      }
       var detail = t.desc + (t.memo ? " · " + t.memo : "");
       if (detail.replace(/\s+/g, " ").toLowerCase() !== t.merchant.toLowerCase()) el("span", "tx-desc", m, detail.replace(/\s+/g, " "));
       var c = el("td", null, tr);
@@ -1416,10 +1555,10 @@
   function catChip(t) {
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "cat-chip" + (t.how === "you" || t.how === "rule" ? " is-user" : "") + (t.cat === "uncategorized" ? " is-loose" : "");
+    b.className = "cat-chip" + (t.how === "you" || t.how === "rule" || t.how === "hand" ? " is-user" : "") + (t.cat === "uncategorized" ? " is-loose" : "");
     b.setAttribute("aria-haspopup", "dialog");
     b.setAttribute("aria-label", "Category: " + catName(t.cat) + ". Change it.");
-    b.title = t.how === "you" ? "You filed this one" : t.how === "rule" ? "Filed by your rule for " + t.merchant : t.how === "bank" ? "From your bank's category" : "Filed automatically. Click to change.";
+    b.title = t.how === "you" ? "You filed this one" : t.how === "rule" ? "Filed by your rule for " + t.merchant : t.how === "bank" ? "From your bank's category" : t.how === "hand" ? "From what you typed" : "Filed automatically. Click to change.";
     var dot = el("span", "cat-dot" + (colorFor(t.cat) ? "" : " is-plain"), b);
     if (colorFor(t.cat)) dot.style.background = colorFor(t.cat);
     el("span", null, b, catIcon(t.cat)).setAttribute("aria-hidden", "true");
@@ -1429,6 +1568,43 @@
       openCatPop(t, b);
     });
     return b;
+  }
+
+  /* ── Tabs ────────────────────────────────────────────────────────── */
+  function setTab(tab) {
+    if (state.prefs.tab === tab) { window.scrollTo(0, 0); return; }
+    state.prefs.tab = tab;
+    V.hideTip();
+    closeCatPop(false);
+    render(true);
+    window.scrollTo(0, 0);
+  }
+
+  // From an envelope to its purchases: that category, in that month.
+  function openSpending(cat, monthKey) {
+    var v = state.view, from = A.startOf(monthKey, "month"), to = A.endOf(monthKey, "month");
+    state.prefs.tab = "spending";
+    state.prefs.account = "";
+    if (state.all.length) {
+      v.who = null;
+      v.merchant = v.day = v.period = null;
+      v.search = $("tx-search").value = "";
+      v.limit = 50;
+      if (!v.range) resetView();
+      if (state.all.some(function (t) { return t.date >= from && t.date <= to; })) {
+        if (from < v.range.from || from > v.range.to) setPresetQuietly("all");
+        state.prefs.gran = "month";
+        v.period = { gran: "month", key: monthKey };
+      }
+      v.focus = cat;
+    }
+    render(true);
+    scrollToId("card-transactions");
+  }
+
+  function setPresetQuietly(p) {
+    state.view.preset = p;
+    state.view.range = presetRange(p, A.extent(baseTxns()));
   }
 
   /* ── Changing the view ───────────────────────────────────────────── */
@@ -1531,11 +1707,48 @@
     $("cat-pop-all").checked = same >= 2;
     $("cat-pop-all-text").textContent = "Also file the other " + (same - 1) + " “" + t.merchant + "” transaction" + (same === 2 ? "" : "s") + " here, and future ones";
     $("cat-pop-reset").hidden = !(state.overrides[t.id] || state.rules[t.key]);
+    fillWho(t);
     fillCatList("");
     var p = $("cat-pop");
     p.hidden = false;
     placePop(p, anchor);
     $("cat-pop-search").focus();
+  }
+
+  // Whose was it: a button per person, once the household has people.
+  function fillWho(t) {
+    var host = $("cat-pop-who");
+    clear(host);
+    host.hidden = !state.people.length;
+    [{ id: "", name: "Together" }].concat(state.people).forEach(function (p) {
+      var b = el("button", "who-opt", host);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", t.who === p.id ? "true" : "false");
+      planner.avatar(b, p.id, "is-tiny");
+      el("span", null, b, p.name);
+      b.addEventListener("click", function () { chooseWho(p.id); });
+    });
+  }
+
+  function chooseWho(id) {
+    var t = pop.t;
+    if (!t) return;
+    var all = !$("cat-pop-all-wrap").hidden && $("cat-pop-all").checked, w = state.who, n = 1;
+    closeCatPop(true);
+    snapshot();
+    if (all) {
+      n = 0;
+      w.merchants[t.key] = id || "ours";
+      state.all.forEach(function (x) {
+        if (x.key !== t.key) return;
+        delete w.txns[x.id];
+        n++;
+      });
+    } else w.txns[t.id] = id || "ours";
+    recategorize(true);
+    render();
+    toast((n === 1 ? t.merchant : n + " “" + t.merchant + "” purchases") + (id ? (n === 1 ? " was " : " were ") + planner.person(id).name + "'s." : (n === 1 ? " is" : " are") + " shared now."), "Undo", undo);
   }
 
   function placePop(p, anchor) {
@@ -1583,7 +1796,7 @@
   }
 
   function snapshot() {
-    state.undo.push(JSON.stringify({ rules: state.rules, overrides: state.overrides }));
+    state.undo.push(JSON.stringify({ rules: state.rules, overrides: state.overrides, who: state.who }));
     if (state.undo.length > 30) state.undo.shift();
   }
 
@@ -1593,6 +1806,7 @@
     var o = JSON.parse(s);
     state.rules = o.rules;
     state.overrides = o.overrides;
+    if (o.who) state.who = o.who;
     recategorize(true);
     render();
     toast("Undone.");
@@ -2024,12 +2238,13 @@
   }
 
   function exportCsv(rows, name) {
-    var lines = [["Date", "Merchant", "Description", "Memo", "Category", "Kind", "Account", "Amount"].join(",")];
+    var people = state.people.length > 0;
+    var lines = [["Date", "Merchant", "Description", "Memo", "Category", "Kind", "Account", "Amount"].concat(people ? ["Who"] : []).join(",")];
     rows.forEach(function (t) {
       lines.push([
         F.isoOf(t.date), csvCell(t.merchant, true), csvCell(t.desc, true), csvCell(t.memo, true),
         csvCell(catName(t.cat), true), t.kind, csvCell(t.account, true), t.amount.toFixed(2)
-      ].join(","));
+      ].concat(people ? [csvCell(t.who ? planner.person(t.who).name : "Together", true)] : []).join(","));
     });
     var blob = new Blob(["\ufeff" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
@@ -2046,6 +2261,9 @@
     var t = $("toast"), btn = $("toast-action");
     clearTimeout(toastTimer);
     t.hidden = true;
+    // An open dialog covers the page: the message goes on top of it.
+    var over = document.querySelector("dialog[open]") || document.body;
+    if (t.parentNode !== over) over.appendChild(t);
     void t.offsetWidth;
     $("toast-text").textContent = msg;
     btn.hidden = !actionLabel;
@@ -2079,6 +2297,8 @@
     if (p.hidden) state.prefs.hidden = p.hidden;
     if (p.currency) state.prefs.currency = p.currency;
     if (p.preset) state.prefs.preset = p.preset;
+    if (/^(plan|spending|us|wrapped)$/.test(p.tab)) state.prefs.tab = p.tab;
+    if (/^(hype|roast|facts)$/.test(p.tone)) state.prefs.tone = p.tone;
     // An "off" saved before version 2 was only the old default.
     state.prefs.remember = (s.v || 1) >= 2 ? p.remember !== false : true;
   }
@@ -2087,7 +2307,14 @@
   // this tab has stays: sample data, statements too big to keep, and any
   // not saved yet.
   function applyPayload(d) {
-    var mine = state.files;
+    var mine = state.files, plan = d.plan || {}, who = d.who || {}, own = unsavedPlanner(isDemo());
+    state.plan = { months: plan.months || {}, moves: plan.moves || {}, put: plan.put || {} };
+    state.people = d.people || [];
+    state.who = { txns: who.txns || {}, merchants: who.merchants || {}, accounts: who.accounts || {} };
+    state.hand = d.hand || [];
+    stored = {};
+    state.people.concat(state.hand).forEach(function (x) { stored[x.id] = true; });
+    mergePlanner(own);
     state.rules = d.rules || {};
     state.overrides = d.overrides || {};
     state.layouts = d.layouts || {};
@@ -2120,7 +2347,7 @@
       saveNow();   // anything this tab added while locked
     }, function (err) {
       var e = $("unlock-error");
-      e.textContent = err && err.name === "WrongPassword" ? "That password didn't unlock them. Try again." : "This browser couldn't unlock them.";
+      e.textContent = err && err.name === "WrongPassword" ? "That password didn't unlock it. Try again." : "This browser couldn't unlock it.";
       e.hidden = false;
     }).then(function () {
       input.value = "";
@@ -2131,7 +2358,7 @@
   }
 
   function startOver() {
-    if (!window.confirm("Start over? This deletes the statements and category changes locked in this browser. It can't be undone.")) return;
+    if (!window.confirm("Start over? This deletes the statements, plan and category changes locked in this browser. It can't be undone.")) return;
     locked = vault = null;
     legacy = keepAsked = false;
     state.files = [];
@@ -2139,6 +2366,7 @@
     state.rules = {};
     state.overrides = {};
     state.layouts = {};
+    resetPlanner();
     unkept = {};
     lastSaved = null;
     state.view.range = null;
@@ -2153,9 +2381,13 @@
     locked = sealed;
     vault = null;
     lastSaved = null;
+    var wasDemo = isDemo();
     state.files = state.files.filter(function (f) { return !f.saved && !f.sample; });
     state.all = [];
-    ["dlg-files", "dlg-map", "dlg-lock"].forEach(function (id) { if ($(id).open) $(id).close(); });
+    var own = unsavedPlanner(wasDemo);
+    resetPlanner();
+    mergePlanner(own);
+    ["dlg-files", "dlg-map", "dlg-lock"].concat(PLAN_SHEETS).forEach(function (id) { if ($(id).open) $(id).close(); });
     closeMenu();
     closeCatPop(false);
     $("locked-text").textContent = why;
@@ -2164,17 +2396,18 @@
 
   /* ── Choosing a password ─────────────────────────────────────────── */
   var lockMode = null;
+  var PLAN_SHEETS = ["dlg-add", "dlg-split", "dlg-env", "dlg-move", "dlg-goal", "dlg-person"];
   var LOCK_TEXT = {
-    first: ["Keep your statements, locked",
-      "Spendscape can keep these statements in this browser for next time, encrypted with a password you choose. You'll type it each time you open Spendscape.",
-      "Don't keep them", "Lock and keep"],
-    menu: ["Keep your statements, locked",
-      "Your statements will be kept in this browser, encrypted with a password you choose. You'll type it each time you open Spendscape.",
+    first: ["Keep it for next time, locked",
+      "Spendscape can keep your statements, plan and purchases in this browser for next time, encrypted with a password you choose. You'll type it each time you open Spendscape.",
+      "Don't keep it", "Lock and keep"],
+    menu: ["Keep it for next time, locked",
+      "Your statements, plan and purchases will be kept in this browser, encrypted with a password you choose. You'll type it each time you open Spendscape.",
       "Cancel", "Lock and keep"],
     legacy: ["Lock what Spendscape kept",
       "Spendscape now keeps statements and category changes only encrypted with a password you choose. Choose one to keep what this browser holds; otherwise it is removed.",
       "Remove it", "Lock and keep"],
-    change: ["Change your password", "Your statements will be locked with the new password from now on.", "Cancel", "Change password"]
+    change: ["Change your password", "Everything Spendscape keeps will be locked with the new password from now on.", "Cancel", "Change password"]
   };
 
   function openLockDialog(mode) {
@@ -2220,7 +2453,7 @@
       lastSaved = null;
       renderFoot();
       return saveNow().then(function (news) {
-        var done = mode === "change" ? "Your password is changed." : "Your statements are kept in this browser, locked with your password.";
+        var done = mode === "change" ? "Your password is changed." : "Kept in this browser, locked with your password.";
         toast(news.length ? done + " " + tooBig(news) : done, null, null, news.length ? 8000 : 0);
       });
     }, function () {
@@ -2241,7 +2474,7 @@
     if (mode === "first") {
       state.prefs.remember = false;
       saveNow();
-      toast("Your statements won't be kept after this tab closes. You can change that in the ⋯ menu.");
+      toast("Nothing will be kept after this tab closes. You can change that in the ⋯ menu.");
     } else if (mode === "legacy") {
       legacy = false;
       state.prefs.remember = false;
@@ -2252,10 +2485,11 @@
     renderFoot();
   }
 
-  // After statements come in: ask once a visit whether to keep them.
+  // After statements come in, or something is planned or typed in: ask once
+  // a visit whether to keep it.
   function askToKeep() {
     if (vault || locked || legacy || keepAsked || !state.prefs.remember || !Vault.supported()) return;
-    if (!state.files.some(function (f) { return !f.sample; })) return;
+    if (!hasOwn()) return;
     keepAsked = true;
     openLockDialog("first");
   }
@@ -2292,6 +2526,7 @@
         // It holds nothing now (all removed, or started over).
         vault = null;
         keepAsked = false;
+        resetPlanner();
         applyPayload({});
       }
       adopt();
@@ -2303,11 +2538,11 @@
         lastSaved = prefsJson() + "\n" + text;
         adopt();
       }, function () {
-        lockTab(s.vault, "Your statements were locked again in another tab. Type the password to open them here.");
+        lockTab(s.vault, "Spendscape was locked again in another tab. Type the password to open it here.");
       });
     }
-    lockTab(s.vault, vault ? "The password was changed in another tab. Type the new one to open your statements here."
-      : "Your statements were locked in another tab. Type the password to open them here.");
+    lockTab(s.vault, vault ? "The password was changed in another tab. Type the new one to open Spendscape here."
+      : "Spendscape was locked in another tab. Type the password to open it here.");
     legacy = false;
     return Promise.resolve();
   }
@@ -2375,6 +2610,28 @@
     function pick() { input.value = ""; input.click(); }
     input.addEventListener("change", function () { importFiles(input.files); });
     $("btn-add").addEventListener("click", pick);
+    $("spend-add").addEventListener("click", pick);
+    $("tabs").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tab]");
+      if (b) setTab(b.getAttribute("data-tab"));
+    });
+    $("tab-add").addEventListener("click", planner.openAdd);
+    $("btn-purchase").addEventListener("click", planner.openAdd);
+    $("btn-plan").addEventListener("click", function () { planner.openSplit(); });
+    PLAN_SHEETS.forEach(function (id) {
+      // A click on the backdrop closes a sheet.
+      $(id).addEventListener("click", function (e) { if (e.target === this) this.close(); });
+    });
+    $("who-filter").addEventListener("change", function () {
+      state.view.who = this.value === "*" ? null : this.value;
+      state.view.period = state.view.day = state.view.merchant = null;
+      if (!baseTxns().length) {
+        toast((state.view.who ? planner.person(state.view.who).name + " has" : "There are") + " no purchases yet.");
+        state.view.who = null;
+      }
+      clampView();
+      render(true);
+    });
     $("files-add").addEventListener("click", function () { $("dlg-files").close(); pick(); });
     var dz = $("dropzone");
     dz.addEventListener("click", pick);
@@ -2530,8 +2787,8 @@
       lastSaved = null;
       saveNow();
       renderFoot();
-      toast(this.checked ? "Your statements are kept in this browser, locked with your password."
-        : "Your statements are no longer kept in this browser, and the locked copy is deleted. They stay on screen until you close this tab.");
+      toast(this.checked ? "Kept in this browser, locked with your password."
+        : "Nothing is kept in this browser any more, and the locked copy is deleted. It all stays on screen until you close this tab.");
     });
     $("menu-password").addEventListener("click", function () {
       closeMenu();
@@ -2556,7 +2813,7 @@
     });
     $("menu-clear").addEventListener("click", function () {
       closeMenu();
-      if (!window.confirm("Remove every statement and forget all settings and category changes on this device?")) return;
+      if (!window.confirm("Remove every statement, the plan and everything typed in, and forget all settings and category changes on this device?")) return;
       try { localStorage.removeItem(STORE_KEY); } catch (e) { /* nothing stored */ }
       state.files = [];
       state.all = [];
@@ -2564,7 +2821,8 @@
       state.overrides = {};
       state.layouts = {};
       state.undo = [];
-      state.prefs = { gran: "month", mode: "bars", hidden: {}, currency: "", remember: true, account: "", preset: "" };
+      resetPlanner();
+      state.prefs = { gran: "month", mode: "bars", hidden: {}, currency: "", remember: true, account: "", preset: "", tab: "plan", tone: "hype" };
       unkept = {};
       lastSaved = null;
       vault = locked = null;
@@ -2619,6 +2877,11 @@
     $("dlg-map").addEventListener("cancel", function (e) { e.preventDefault(); skipMapping(); });
     $("dlg-map").querySelector(".sheet-x").addEventListener("submit", function (e) { e.preventDefault(); skipMapping(); });
 
+    // A message shown on a dialog outlives it.
+    [].forEach.call(document.querySelectorAll("dialog"), function (d) {
+      d.addEventListener("close", function () { if (d.contains($("toast"))) document.body.appendChild($("toast")); });
+    });
+
     // Close floating things on outside clicks and Escape.
     document.addEventListener("pointerdown", function (e) {
       if (!$("cat-pop").hidden && !$("cat-pop").contains(e.target) && !e.target.closest(".cat-chip")) closeCatPop(false);
@@ -2631,6 +2894,7 @@
       }
       if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && state.all.length) {
         e.preventDefault();
+        if (state.prefs.tab !== "spending") setTab("spending");
         $("tx-search").focus();
       }
     });
@@ -2655,6 +2919,40 @@
     });
   }
 
+  /* ── The planner's screens ───────────────────────────────────────── */
+  // What planview.js needs from here.
+  var ids = 0;
+  var planner = kit.planView({
+    state: state, $: $, el: el, clear: clear,
+    money: money, moneyR: moneyR, whole: whole, short: short, catName: catName, catIcon: catIcon,
+    toast: toast, radioKeys: radioKeys, setTab: setTab, openSpending: openSpending, openCatPop: openCatPop,
+    askToKeep: askToKeep, save: save, today: today, dayFirst: dayFirst,
+    data: function () { return wholeFacts().data; },
+    recurring: function () { return wholeFacts().recurring; },
+    accounts: function () { return accountsOf().filter(function (a) { return a !== HAND_ACCOUNT; }); },
+    newId: function () { return Date.now().toString(36) + (++ids).toString(36) + Math.random().toString(36).slice(2, 6); },
+    // Something about the plan or the household changed.
+    changed: function () { recategorize(true); render(); },
+    // Something about the typed-in purchases changed.
+    reload: function () {
+      rebuild();
+      if (state.all.length) clampView(); else state.view.range = null;
+      render();
+    },
+    // Typed-in purchase id -> the statement line it turned out to be.
+    pairs: function () {
+      var out = {};
+      state.all.forEach(function (t) { if (t.typed && t.typed.id !== t.id) out[t.typed.id] = t; });
+      return out;
+    },
+    asks: function () {
+      return matched.asks.map(function (a) {
+        return { hand: a.hand, txn: state.all.filter(function (t) { return t.id === a.id; })[0] };
+      }).filter(function (a) { return a.txn; });
+    },
+    closeFloating: function () { closeMenu(); closeCatPop(false); V.hideTip(); }
+  });
+
   /* ── Test hook ───────────────────────────────────────────────────── */
   window.Spendscape = {
     state: function () {
@@ -2678,12 +2976,19 @@
         day: state.view.day,
         colors: state.colorOf,
         rules: state.rules,
-        overrides: state.overrides
+        overrides: state.overrides,
+        tab: state.prefs.tab,
+        demo: isDemo(),
+        plan: kit.plan.copy(state.plan),
+        people: kit.plan.copy(state.people),
+        who: kit.plan.copy(state.who),
+        hand: kit.plan.copy(state.hand),
+        asks: matched.asks.length
       };
     },
     txns: function () {
       return state.all.map(function (t) {
-        return { id: t.id, date: F.isoOf(t.date), amount: t.amount, merchant: t.merchant, cat: t.cat, account: t.account, how: t.how };
+        return { id: t.id, date: F.isoOf(t.date), amount: t.amount, merchant: t.merchant, cat: t.cat, account: t.account, how: t.how, who: t.who };
       });
     },
     loadSample: loadSample,
@@ -2691,6 +2996,17 @@
       startBatch();
       ingest({ name: name, text: text });
       continueBatch();
+    },
+    setTab: setTab,
+    // The month's numbers behind the Plan tab: "2026-12", or this month.
+    report: function (month) {
+      var p = month ? month.split("-") : null;
+      return kit.plan.copy(planner.report(p ? +p[0] * 12 + +p[1] - 1 : A.keyOf(today(), "month")));
+    },
+    setToday: function (iso) {
+      var p = iso ? iso.split("-") : null;
+      fakeToday = p ? F.dayOf(+p[0], +p[1], +p[2]) : null;
+      render(true);
     },
     setPreset: setPreset,
     setGran: setGran,
