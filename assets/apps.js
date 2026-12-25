@@ -15,11 +15,11 @@ window.TUTU_APPS = [
   {
     slug: "spendscape",
     name: "Spendscape",
-    tagline: "See where your money goes",
+    tagline: "Plan your money, see where it goes",
     blurb:
-      "Drop in your bank statements (PDF, CSV, OFX, QFX or QIF) and watch your " +
-      "spending sort itself into categories over time. Nothing leaves your browser.",
-    tags: ["Finance", "Charts"],
+      "A budget planner for the whole household. Drop in bank statements or type " +
+      "purchases in, and see what's safe to spend. Nothing leaves your browser.",
+    tags: ["Finance", "Budget"],
     color: "#8fd3ff",
     icon: "scape",
     cta: "Open",

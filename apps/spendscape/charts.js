@@ -1414,6 +1414,170 @@
     });
   };
 
+  /* ════════════════════════════════════════════════════════════════════
+     Allocation: a month's income, the pots it was split into and their
+     envelopes. The faint ribbons are the plan; the solid part inside each
+     is what has been used so far.
+     ════════════════════════════════════════════════════════════════════
+
+     update({ title, value, note, spare,
+              pots: [{ id, name, color, plan, used, note,
+                       items: [{ id, name, icon, plan, used, note, bad }] }] })
+     opts: money, short, onPick(id)                                      */
+  function Allocation(host, opts) {
+    var self = this;
+    this.opts = opts || {};
+    this.host = host;
+    host.classList.add("viz-alloc");
+    this.svg = svgEl("svg", { class: "viz-svg", role: "img" }, host);
+    this.svg.addEventListener("pointermove", function (e) {
+      var n = e.target.closest ? e.target.closest("[data-flow]") : null;
+      if (!n) { self.unhover(); return; }
+      self.hover(n.getAttribute("data-flow"), e.clientX, e.clientY);
+    });
+    this.svg.addEventListener("pointerleave", function () { self.unhover(); });
+    this.svg.addEventListener("click", function (e) {
+      var n = e.target.closest ? e.target.closest("[data-flow]") : null;
+      var f = n && self.flows[n.getAttribute("data-flow")];
+      if (f && f.item && self.opts.onPick) { hideTip(); self.opts.onPick(f.item.id); }
+    });
+    observe(host, function () { if (self.data) self.render(false); });
+  }
+
+  Allocation.prototype.update = function (animate, d) {
+    this.data = d;
+    this.render(animate);
+  };
+
+  Allocation.prototype.hover = function (id, x, y) {
+    var f = this.flows[id], money = this.opts.money;
+    [].forEach.call(this.svg.querySelectorAll("[data-flow]"), function (n) {
+      n.classList.toggle("is-hot", n.getAttribute("data-flow") === id);
+    });
+    this.svg.classList.add("has-hot");
+    if (!f) return;
+    var what = f.item || f.pot;
+    var tip = new Tip((what.icon ? what.icon + " " : "") + what.name);
+    tip.row(f.pot.color, money(what.used), f.pot.id === "savings" ? "moved" : "used");
+    tip.row(null, money(what.plan), "planned");
+    if (what.note) tip.line(what.note);
+    if (f.item && this.opts.onPick) tip.hint("Click to change it");
+    showTip(tip, x, y);
+  };
+
+  Allocation.prototype.unhover = function () {
+    this.svg.classList.remove("has-hot");
+    [].forEach.call(this.svg.querySelectorAll(".is-hot"), function (n) { n.classList.remove("is-hot"); });
+    hideTip();
+  };
+
+  Allocation.prototype.render = function (animate) {
+    var d = this.data, self = this, money = this.opts.money, short = this.opts.short || money;
+    clear(this.svg);
+    this.flows = {};
+    var w = Math.max(280, this.host.clientWidth || 600), compact = w < 620;
+    var pots = d.pots.filter(function (p) { return p.plan > 0 || p.used > 0; });
+    var rows = 0, total = d.spare > 0 ? d.spare : 0;
+    pots.forEach(function (p) {
+      p.sum = 0;
+      p.list = p.items.filter(function (i) { return i.plan > 0; });
+      p.list.forEach(function (i) { p.sum += i.plan; });
+      p.size = Math.max(p.plan, p.sum);
+      total += p.size;
+      rows += Math.max(1, p.list.length);
+    });
+    if (!(total > 0)) return;
+    var rowH = compact ? 24 : 28, headH = 26, gap = 5;
+    var h = Math.max(compact ? 380 : 420, rows * rowH + pots.length * headH + 20);
+    var node = 9, x0 = 0, x1 = Math.round(w * (compact ? 0.25 : 0.33)), x2 = w - (compact ? 176 : 250) - node;
+    this.svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    this.svg.setAttribute("width", w);
+    this.svg.setAttribute("height", h);
+    this.svg.setAttribute("aria-label", d.title + ": " + pots.map(function (p) {
+      return p.name + " " + money(p.used) + " of " + money(p.plan);
+    }).join(", ") + ". The envelope list has every amount.");
+
+    var top = 10, bottom = 8;
+    // The right-hand column sets the scale: every row needs its label.
+    var gaps = 0;
+    pots.forEach(function (p) { gaps += headH + Math.max(0, p.list.length - 1) * gap; });
+    var k = (h - top - bottom - gaps) / total;
+    // Thin envelopes are given the room their label needs.
+    var y = top + (compact ? 14 : 0);
+    pots.forEach(function (p) {
+      y += headH;
+      p.y2 = y;
+      p.list.forEach(function (i) {
+        i.h = Math.max(2, i.plan * k);
+        i.y = y;
+        y += Math.max(i.h, rowH - gap) + gap;
+      });
+      if (!p.list.length) y += Math.max(p.size * k, rowH);
+      // What isn't in an envelope takes its room too.
+      y = Math.max(y, p.y2 + p.size * k);
+    });
+    var over = y + bottom - h;
+    if (over > 0) {
+      h += over;
+      this.svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+      this.svg.setAttribute("height", h);
+    }
+    // Pots sit level with their envelopes; the income bar is centred.
+    pots.forEach(function (p, n) {
+      var last = p.list[p.list.length - 1], end = last ? last.y + last.h : p.y2 + p.size * k;
+      p.h = Math.max(2, p.size * k);
+      p.y = Math.max(p.y2, (p.y2 + end) / 2 - p.h / 2);
+      if (n && p.y < pots[n - 1].y + pots[n - 1].h + headH) p.y = pots[n - 1].y + pots[n - 1].h + headH;
+    });
+    var inH = total * k, first = pots[0].y, lastPot = pots[pots.length - 1];
+    var inY = compact ? first : Math.max(46, Math.min(h - bottom - inH, (first + lastPot.y + lastPot.h) / 2 - inH / 2));
+
+    var gLinks = svgEl("g", { class: "sk-links" + (animate && !calm() ? " is-entering" : "") }, this.svg);
+    var gNodes = svgEl("g", null, this.svg);
+    var gText = svgEl("g", null, this.svg);
+    function ribbon(xa, ya, xb, yb, ha, hb) {
+      var xm = (xa + xb) / 2;
+      return "M" + r1(xa) + "," + r1(ya) + "C" + r1(xm) + "," + r1(ya) + " " + r1(xm) + "," + r1(yb) + " " + r1(xb) + "," + r1(yb) +
+        "L" + r1(xb) + "," + r1(yb + hb) + "C" + r1(xm) + "," + r1(yb + hb) + " " + r1(xm) + "," + r1(ya + ha) + " " + r1(xa) + "," + r1(ya + ha) + "Z";
+    }
+    function text(x, y, str, cls, anchor) {
+      var t = svgEl("text", { x: r1(x), y: r1(y), class: cls, "text-anchor": anchor || "start" }, gText);
+      t.textContent = str;
+      return t;
+    }
+    var n = 0, inAt = inY;
+    pots.forEach(function (p) {
+      var id = "p" + n++, share = p.size ? clamp(p.used / p.size, 0, 1) : 0;
+      self.flows[id] = { pot: p };
+      svgEl("path", { d: ribbon(x0 + node, inAt, x1, p.y, p.size * k, p.h), fill: p.color, class: "al-plan", "data-flow": id }, gLinks);
+      if (share > 0) svgEl("path", { d: ribbon(x0 + node, inAt, x1, p.y, p.size * k * share, p.h * share), fill: p.color, class: "al-used", "data-flow": id }, gLinks);
+      svgEl("rect", { x: x0, y: r1(inAt), width: node, height: r1(Math.max(1, p.size * k)), fill: p.color, class: "al-node" }, gNodes);
+      svgEl("rect", { x: x1, y: r1(p.y), width: node, height: r1(p.h), rx: 2, fill: p.color, class: "al-node", "data-flow": id }, gNodes);
+      inAt += p.size * k;
+      var name = text(x1, p.y - 9, p.name, "al-name");
+      if (!compact) svgEl("tspan", { dx: 7, class: "al-sub" }, name).textContent = money(p.used) + " of " + money(p.plan);
+
+      var at = p.y;
+      p.list.forEach(function (i, idx) {
+        var fid = "i" + n++, frac = clamp(i.used / i.plan, 0, 1);
+        self.flows[fid] = { pot: p, item: i };
+        svgEl("path", { d: ribbon(x1 + node, at, x2, i.y, i.plan * k, i.h), fill: p.color, class: "al-plan", "data-flow": fid, style: "animation-delay:" + (100 + idx * 30) + "ms" }, gLinks);
+        if (frac > 0) svgEl("path", { d: ribbon(x1 + node, at, x2, i.y, i.plan * k * frac, i.h * frac), fill: p.color, class: "al-used", "data-flow": fid, style: "animation-delay:" + (160 + idx * 30) + "ms" }, gLinks);
+        svgEl("rect", { x: x2, y: r1(i.y), width: node, height: r1(i.h), rx: 2, fill: p.color, class: "al-node", "data-flow": fid }, gNodes);
+        at += i.plan * k;
+        var mid = i.y + i.h / 2 + 4;
+        text(x2 + node + 9, mid, (i.icon ? i.icon + " " : "") + truncate(i.name, compact ? 11 : 16), "al-item");
+        text(w - 1, mid, (i.bad ? "⚠ " : "") + (compact ? i.brief : i.note), "al-note" + (i.bad ? " is-bad" : ""), "end");
+        // The whole row is a target, not just the ribbon.
+        svgEl("rect", { x: x2, y: r1(i.y + i.h / 2 - rowH / 2), width: w - x2, height: rowH, class: "al-hit", "data-flow": fid }, gText);
+      });
+    });
+    if (d.spare > 0) svgEl("rect", { x: x0, y: r1(inAt), width: node, height: r1(d.spare * k), class: "al-spare" }, gNodes);
+    text(x0, inY - (compact ? 28 : 26), money(d.value), "al-total");
+    text(x0, inY - 10, d.note, "al-sub");
+    if (d.spare > 0) text(x0, inAt + d.spare * k + 16, short(d.spare) + " spare", "al-sub");
+  };
+
   function truncate(s, n) {
     s = String(s);
     return s.length > n ? s.slice(0, n - 1) + "…" : s;
@@ -1480,6 +1644,8 @@
     Cashflow: Cashflow,
     Calendar: Calendar,
     Sankey: Sankey,
+    Allocation: Allocation,
+    svgEl: svgEl,
     sparkline: sparkline,
     ticks: ticks,
     hideTip: hideTip,

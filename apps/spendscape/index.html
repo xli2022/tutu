@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Spendscape — tutu</title>
-    <meta name="description" content="Drop in your bank statements and see your spending by category over time. Everything runs in your browser; nothing is uploaded." />
+    <meta name="description" content="Plan your household's money and see where it goes. Drop in bank statements, add purchases by hand, and know what's safe to spend. Everything runs in your browser; nothing is uploaded." />
     <meta name="theme-color" content="#09090b" />
     <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../assets/site.css" />
@@ -31,12 +31,32 @@
           </svg>
           <h1 class="wordmark brand-name">Spendscape</h1>
         </div>
+        <nav class="tabs" id="tabs" aria-label="Main" hidden>
+          <button type="button" data-tab="plan">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15.5 3.7a9 9 0 0 1 4.8 4.8h-4.8z"/></svg><span>Plan</span>
+          </button>
+          <button type="button" data-tab="spending">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Spending</span>
+          </button>
+          <button type="button" class="tab-add" id="tab-add" aria-label="Add a purchase">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" data-tab="us">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3-6 6.5-6s5.9 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2 .8 3.2 2.6 3.5 5.4"/></svg><span>Us</span>
+          </button>
+          <button type="button" data-tab="wrapped">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.3 5.7L20 11l-5.7 2.3L12 19l-2.3-5.7L4 11l5.7-2.3z"/></svg><span>Wrapped</span>
+          </button>
+        </nav>
         <div class="topbar-actions">
           <button class="pill" id="btn-files" type="button" hidden>
             <span aria-hidden="true">&#128196;</span> <span id="files-count">0</span><span class="files-word"> files</span>
           </button>
           <button class="btn btn-pink btn-sm" id="btn-add" type="button">
-            <span aria-hidden="true">+</span><span class="label-long">Add statements</span><span class="label-short">Add</span>
+            <span aria-hidden="true">+</span><span class="label-long">Add statements</span><span class="label-short">Statements</span>
+          </button>
+          <button class="btn btn-pink btn-sm" id="btn-purchase" type="button" hidden>
+            <span aria-hidden="true">+</span><span class="label-long">Add a purchase</span><span class="label-short">Purchase</span>
           </button>
           <button class="icon-btn" id="btn-menu" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false">
             <span aria-hidden="true">&#8943;</span>
@@ -44,13 +64,13 @@
         </div>
       </header>
 
-      <!-- ── Locked: kept statements wait for their password ────────────── -->
+      <!-- ── Locked: what is kept waits for their password ────────────── -->
       <section class="welcome locked" id="locked" aria-labelledby="locked-title" hidden>
         <div class="welcome-copy">
           <p class="eyebrow"><span aria-hidden="true">&#128274;</span> Locked</p>
-          <h2 class="welcome-title" id="locked-title">Your statements are <span class="accent">locked</span></h2>
+          <h2 class="welcome-title" id="locked-title">Spendscape is <span class="accent">locked</span></h2>
           <p class="welcome-text" id="locked-text">
-            They are kept in this browser, encrypted with the password you chose. Type it to open them.
+            Your statements and plan are kept in this browser, encrypted with the password you chose. Type it to open them.
           </p>
         </div>
         <form class="unlock" id="unlock-form">
@@ -75,12 +95,12 @@
         </div>
 
         <div class="welcome-copy">
-          <p class="eyebrow">Bank statement explorer</p>
-          <h2 class="welcome-title">See where your money <span class="accent">actually</span> goes</h2>
+          <p class="eyebrow">Household budget planner</p>
+          <h2 class="welcome-title">Give your money a <span class="accent">plan</span></h2>
           <p class="welcome-text">
             Drop in the statements your bank lets you download. Spendscape sorts every
-            transaction into a category and charts your spending over time, all inside
-            this browser tab.
+            purchase, drafts a budget from what you really spend, and tells you what's
+            safe to spend today. All inside this browser tab.
           </p>
         </div>
 
@@ -101,13 +121,14 @@
 
         <div class="welcome-actions">
           <button class="btn btn-yellow" id="btn-sample" type="button">Try it with sample data</button>
+          <button class="btn btn-ghost" id="btn-plan" type="button">Start without statements</button>
           <button class="btn btn-ghost" id="btn-paste" type="button">Paste from a spreadsheet</button>
         </div>
 
         <ul class="promises">
           <li><span class="promise-icon" aria-hidden="true">&#128274;</span><span><strong>Stays on your device.</strong> Files are read right here in this browser, never uploaded, and kept only locked with your password.</span></li>
           <li><span class="promise-icon" aria-hidden="true">&#127991;&#65039;</span><span><strong>Sorts itself.</strong> Hundreds of merchants are recognised, and anything you re-file teaches it for next time.</span></li>
-          <li><span class="promise-icon" aria-hidden="true">&#128200;</span><span><strong>Made to explore.</strong> Hover, click and drag through months, categories and days.</span></li>
+          <li><span class="promise-icon" aria-hidden="true">&#128200;</span><span><strong>Made for a household.</strong> See who bought what, set pocket money, and get every month Wrapped.</span></li>
         </ul>
 
         <details class="howto">
@@ -133,7 +154,21 @@
         </details>
       </section>
 
-      <!-- ── Dashboard ─────────────────────────────────────────────────── -->
+      <!-- ── Plan, Us and Wrapped: drawn by planview.js ─────────────────── -->
+      <main class="tab" id="tab-plan" hidden></main>
+      <main class="tab" id="tab-us" hidden></main>
+      <main class="tab" id="tab-wrapped" hidden></main>
+
+      <!-- ── Spending: nothing in it yet ───────────────────────────────── -->
+      <main class="tab" id="spend-empty" hidden>
+        <section class="card plan-start">
+          <h2 class="plan-start-title">Nothing spent yet</h2>
+          <p class="card-sub">Add a statement or a purchase and it shows up here, sorted and charted.</p>
+          <button class="btn btn-pink" id="spend-add" type="button">Add statements</button>
+        </section>
+      </main>
+
+      <!-- ── Spending: the dashboard ───────────────────────────────────── -->
       <main class="dash" id="dash" hidden>
         <h2 class="sr-only">Your spending</h2>
 
@@ -153,6 +188,10 @@
           <label class="select-wrap" id="account-wrap" hidden>
             <span class="sr-only">Account</span>
             <select id="account-filter"></select>
+          </label>
+          <label class="select-wrap" id="who-wrap" hidden>
+            <span class="sr-only">Whose spending</span>
+            <select id="who-filter"></select>
           </label>
           <div class="active-filters" id="active-filters" aria-live="polite"></div>
         </div>
@@ -224,7 +263,7 @@
           <header class="card-head">
             <div class="card-heading">
               <h3 class="card-title" id="calendar-title">Day by day</h3>
-              <p class="card-sub" id="calendar-sub">Each square is a day. Darker means more spent.</p>
+              <p class="card-sub" id="calendar-sub">Each square is a day. Brighter means more spent.</p>
             </div>
           </header>
           <div id="calendar"></div>
@@ -320,7 +359,7 @@
       <footer class="foot">
         <p>
           <span aria-hidden="true">&#128274;</span>
-          Your statements are read by this page alone and never leave your device.
+          Your statements and plan are read by this page alone and never leave your device.
           <span id="foot-memory"></span>
         </p>
       </footer>
@@ -342,7 +381,7 @@
       </label>
       <label class="menu-row menu-check">
         <input type="checkbox" id="remember-toggle" checked />
-        <span>Keep my statements in this browser, locked with a password</span>
+        <span>Keep everything in this browser, locked with a password</span>
       </label>
       <button class="menu-item" type="button" role="menuitem" id="menu-password" hidden>Change password</button>
       <button class="menu-item" type="button" role="menuitem" id="menu-export">Download categorised CSV</button>
@@ -359,6 +398,7 @@
         <input type="checkbox" id="cat-pop-all" />
         <span id="cat-pop-all-text"></span>
       </label>
+      <div class="pop-who" id="cat-pop-who" role="radiogroup" aria-label="Whose was it?" hidden></div>
       <button class="link-btn pop-reset" id="cat-pop-reset" type="button" hidden>Back to automatic</button>
     </div>
 
@@ -442,17 +482,17 @@
     <!-- ── Choosing the password that locks kept statements ───────────── -->
     <dialog class="sheet" id="dlg-lock" aria-labelledby="lock-title">
       <form method="dialog" class="sheet-x"><button aria-label="Close" value="cancel">&#10005;</button></form>
-      <h2 class="sheet-title" id="lock-title">Keep your statements, locked</h2>
+      <h2 class="sheet-title" id="lock-title">Keep it for next time, locked</h2>
       <p class="sheet-text" id="lock-intro"></p>
       <form id="lock-form" class="lock-form">
         <input type="text" name="username" autocomplete="username" value="Spendscape" hidden />
         <label class="field"><span>Password</span><input type="password" id="lock-pass" name="new-password" autocomplete="new-password" spellcheck="false" /></label>
         <label class="field"><span>Type it again</span><input type="password" id="lock-pass2" autocomplete="new-password" spellcheck="false" /></label>
         <p class="pass-wrong" id="lock-error" role="alert" hidden></p>
-        <p class="lock-note">At least 8 characters. It can't be recovered: if you forget it, you would add your statements again.</p>
+        <p class="lock-note">At least 8 characters. It can't be recovered: if you forget it, you can add your statements again, but the plan and what you typed in are gone.</p>
         <div class="sheet-actions sheet-actions-row">
           <span class="spacer"></span>
-          <button class="btn btn-ghost" type="button" id="lock-skip">Don't keep them</button>
+          <button class="btn btn-ghost" type="button" id="lock-skip">Don't keep it</button>
           <button class="btn btn-pink" type="submit" id="lock-ok">Lock and keep</button>
         </div>
       </form>
@@ -490,6 +530,62 @@
       </div>
     </dialog>
 
+    <!-- ── Adding a purchase by hand ───────────────────────────────────── -->
+    <dialog class="sheet" id="dlg-add" aria-labelledby="add-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="add-title">Add a purchase</h2>
+      <form id="add-form" autocomplete="off">
+        <label class="sr-only" for="add-text">What was it, and how much?</label>
+        <input class="text-input big-input" id="add-text" type="text" enterkeyhint="done" autocapitalize="off" spellcheck="false" placeholder="ramen 18" />
+        <p class="add-sum" id="add-sum" aria-live="polite"></p>
+        <div class="add-chips">
+          <label class="field"><span>What for</span><select id="add-cat"></select></label>
+          <label class="field" id="add-who-wrap"><span>Whose</span><select id="add-who"></select></label>
+          <label class="field"><span>When</span><input class="text-input" type="date" id="add-date" /></label>
+        </div>
+        <div class="add-foot">
+          <p class="add-effect" id="add-effect" aria-live="polite"></p>
+          <button class="btn btn-pink" type="submit" id="add-ok">Add</button>
+        </div>
+      </form>
+      <p class="sr-only" id="add-done" role="status"></p>
+      <section id="add-list-wrap" hidden>
+        <h3 class="add-list-title">Added by hand</h3>
+        <ul class="add-list" id="add-list"></ul>
+        <p class="pot-note">When the bank statement arrives these match up with it, so nothing counts twice.</p>
+      </section>
+    </dialog>
+
+    <!-- ── The plan's sheets: filled in by planview.js ─────────────────── -->
+    <dialog class="sheet" id="dlg-split" aria-labelledby="split-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="split-title">Set the split</h2>
+      <p class="sheet-text">Give every bit of it a job.</p>
+      <div id="split-body"></div>
+      <div class="sheet-actions"><button class="btn btn-pink btn-wide" type="button" id="split-ok">Save this split</button></div>
+    </dialog>
+    <dialog class="sheet" id="dlg-env" aria-labelledby="env-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="env-title"></h2>
+      <div class="sheet-body" id="env-body"></div>
+    </dialog>
+    <dialog class="sheet" id="dlg-move" aria-labelledby="move-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="move-title">Move money</h2>
+      <div class="sheet-body" id="move-body"></div>
+      <div class="sheet-actions sheet-actions-row"><span class="spacer"></span><button class="btn btn-pink" type="button" id="move-ok">Move it</button></div>
+    </dialog>
+    <dialog class="sheet" id="dlg-goal" aria-labelledby="goal-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="goal-title"></h2>
+      <div class="sheet-body" id="goal-body"></div>
+    </dialog>
+    <dialog class="sheet" id="dlg-person" aria-labelledby="person-title">
+      <form method="dialog" class="sheet-x"><button aria-label="Close">&#10005;</button></form>
+      <h2 class="sheet-title" id="person-title"></h2>
+      <div class="sheet-body" id="person-body"></div>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite" hidden>
       <span id="toast-text"></span>
       <button type="button" id="toast-action" hidden></button>
@@ -501,10 +597,12 @@
     <script src="formats.js"></script>
     <script src="categories.js"></script>
     <script src="analysis.js"></script>
+    <script src="plan.js"></script>
     <script src="charts.js"></script>
     <script src="sample.js"></script>
     <script src="pdfstatement.js"></script>
     <script src="vault.js"></script>
+    <script src="planview.js"></script>
     <script src="spendscape.js"></script>
   </body>
 </html>

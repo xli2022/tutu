@@ -26,8 +26,9 @@ apps/
     index.html  spendscape.css  spendscape.js   # page, styles, state + wiring
     formats.js  categories.js  analysis.js      # parsing, categorising, numbers
     pdfstatement.js                             # reading PDF statements
+    plan.js     planview.js                     # the budget's maths, its screens
     vault.js                                    # password-locked storage
-    charts.js   sample.js                       # SVG charts, demo statements
+    charts.js   sample.js                       # SVG charts, demo household
     vendor/pdfjs/                               # Mozilla pdf.js, unmodified
   tututodo/
     index.html  tututodo.css  tututodo.js       # page, styles, state + wiring
@@ -167,14 +168,24 @@ about board logic rather than animation timing.
 
 ### Spendscape
 
-A bank statement explorer. Drop in the files your bank lets you download and it
-sorts every transaction into a category and charts your spending over time:
-stacked bars, a flowing stacked area or trend lines by category; money in
-against money out; a day-by-day calendar; where the income went; top
-merchants; bills and subscriptions it spotted; plain-language insights; and a
-searchable transaction list where any transaction can be re-filed.
-"Try it with sample data" loads fifteen months of made-up statements for two
-accounts.
+A household budget planner and bank statement explorer, in four tabs:
+
+- **Plan**: what's safe to spend a day, the split between Needs, Wants and
+  Savings, an envelope for each category, savings goals, bills on their way,
+  no-spend days, and the whole month as one flow from pay to envelopes.
+- **Spending**: every transaction sorted into a category and charted over time:
+  stacked bars, a flowing stacked area or trend lines by category; money in
+  against money out; a day-by-day calendar; where the income went; top
+  merchants; bills and subscriptions it spotted; plain-language insights; and
+  a searchable transaction list where any transaction can be re-filed.
+- **Us**: who in the household spent what, whose card is whose, pocket money.
+- **Wrapped**: a month told as a story, in a tone the user picks (hype, roast or
+  just the facts).
+
+It works from the files a bank lets you download, from purchases typed in by
+hand, or both. "Try it with sample data" loads fifteen months of made-up
+statements for two accounts and a household of three with a plan. The sample
+and anything planned on it leave when the user's own statements arrive.
 
 **Nothing leaves the browser.** Files are read with `FileReader` and parsed in
 the page; there are no network requests. PDFs are opened by the vendored pdf.js
@@ -195,8 +206,8 @@ stored and the key lives only in the open tab.
 
 Everything about the user's money goes in the vault: the statements
 (spreadsheets and OFX/QIF files as their text, a PDF as the transactions read
-from it, never the file), their category changes and the column layouts they
-fixed. Only display choices stay readable; the sample data is never kept, and
+from it, never the file), the plan, the household, what was typed in, their
+category changes and the column layouts they fixed. Only display choices stay readable; the sample data is never kept, and
 without a password nothing about their money is kept at all. A forgotten
 password can't be recovered, only *started over*. The menu can stop keeping
 (which deletes the locked copy), change the password, or clear everything. If
@@ -204,6 +215,37 @@ storage fills up, the biggest statements are left out and the user is told
 which. Open tabs follow each other's saves rather than overwrite them, and a
 tab whose password was changed elsewhere locks itself. Data an earlier version
 kept readable is loaded once, and the user is asked to lock it or remove it.
+
+#### The plan
+
+`plan.js` is pure maths over the transactions (tested in Node); `planview.js`
+draws it. A month starts on the 1st.
+
+- **A first plan** is drafted from up to six full months of statements: what
+  usually comes in, and the usual spend per category. Without statements the
+  user gives their income and picks a split.
+- **Versions**: a change to the plan counts from the current month on, so past
+  months keep the plan they had.
+- **Envelopes** come in three kinds. *Everyday* ones are what's safe to spend.
+  *Bills* are held back until they are paid. *Saves up* ones carry what's left
+  into the next month, for trips and gifts.
+- **Safe to spend** is what's left of the everyday money divided by the days
+  left. Bills to come and savings are taken out first.
+- **Moving money** covers an overspent envelope from one with some to spare, for
+  that month only.
+- **Savings** count when a goal is marked as put away, or when a transfer to a
+  savings account shows up on a statement.
+
+**Typing a purchase** takes one line: `ramen 18`, `gas 40 yesterday`,
+`lego 35 #gifts`, `socks 12 mia`. When its statement arrives, `reconcile()`
+pairs the two so nothing counts twice: the same amount within a week, with the
+name or category agreeing. A near miss (a tip added, a different category) is
+asked about, and any pairing can be taken apart again. The statement's line
+stands, with the category and person that were typed.
+
+**Whose purchase** it was comes from what was said about that one, then what was
+typed with it, then its merchant, then the card's owner; otherwise it counts as
+Together. Everyone sees everything: there are no accounts or private entries.
 
 #### Reading statements
 
@@ -303,19 +345,22 @@ period charts have a table view, and the category breakdown is itself a table.
 
 The eight category colours are a validated categorical palette, checked with an
 OKLab colour-vision simulation and for contrast against the dark card surface
-(`#1b1240`) the charts sit on. The top eight categories by all-time spend hold
+(`#121216`) the charts sit on. The top eight categories by all-time spend hold
 them; the rest fold into a grey *Everything else*. Colours follow the category,
 not its rank in the current view, and keep their slot when the user re-files
-things, so nothing repaints under them. The calendar uses a single-hue pink
-ramp split at spending quantiles, so one rent day does not wash out the month.
+things, so nothing repaints under them. The three pots and the people have
+validated palettes of their own. The calendar uses a single-hue ramp, brighter
+for more, split at spending quantiles, so one rent day does not wash out the
+month.
 
-Filters narrow in this order: account → date range (presets or the brush over
+Filters narrow in this order: account → person → date range (presets or the brush over
 the whole history) → a focused category (every chart) → an opened period (the
 details below the divider) → a day, merchant or search (the transaction list).
 
 `window.Spendscape` exposes `state()`, `txns()`, `loadSample()`,
-`importText(name, text)`, `setPreset()`, `setGran()`, `setMode()`, `setFocus()`
-and `togglePeriod(isoDate)` for driving the app from a test harness.
+`importText(name, text)`, `setTab()`, `report("2026-12")`, `setToday(isoDate)`,
+`setPreset()`, `setGran()`, `setMode()`, `setFocus()` and
+`togglePeriod(isoDate)` for driving the app from a test harness.
 
 ### Tututodo
 
