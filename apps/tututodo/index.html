@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Tututodo — tutu</title>
-    <meta name="description" content="A to-do list with lists, tags, checklists, repeating tasks, a calendar, an Eisenhower matrix, a focus timer and habits. Everything stays in your browser." />
+    <meta name="description" content="A to-do list with lists, tags, checklists, repeating tasks, a calendar, an Eisenhower matrix, a focus timer, habits and an ADHD-friendly board. Everything stays in your browser." />
     <meta name="theme-color" content="#fbf5e6" />
     <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="../../assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -76,6 +76,7 @@
         <section class="mode" id="mode-matrix" aria-label="Matrix" hidden></section>
         <section class="mode" id="mode-focus" aria-label="Focus" hidden></section>
         <section class="mode" id="mode-habits" aria-label="Habits" hidden></section>
+        <section class="mode" id="mode-board" aria-label="Board" hidden></section>
       </main>
 
       <aside class="detail" id="detail" aria-label="Task details" hidden></aside>
@@ -131,7 +132,7 @@
       <dl class="keys">
         <dt><kbd>N</kbd></dt><dd>Add a task</dd>
         <dt><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search</dd>
-        <dt><kbd>1</kbd>&ndash;<kbd>5</kbd></dt><dd>Tasks, Calendar, Matrix, Focus, Habits</dd>
+        <dt><kbd>1</kbd>&ndash;<kbd>6</kbd></dt><dd>Tasks, Calendar, Matrix, Focus, Habits, Board</dd>
         <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move between tasks</dd>
         <dt><kbd>Enter</kbd></dt><dd>Open a task</dd>
         <dt><kbd>Delete</kbd></dt><dd>Move a task to the trash</dd>
@@ -165,6 +166,7 @@
     <script src="matrix.js"></script>
     <script src="focus.js"></script>
     <script src="habits.js"></script>
+    <script src="board.js"></script>
     <script src="tututodo.js"></script>
   </body>
 </html>

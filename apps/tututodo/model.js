@@ -7,20 +7,21 @@
      lists:  [{ id, name, color }]                  in sidebar order
      tasks:  [{ id, title, notes, list, due, time, repeat, priority, tags,
                 subtasks: [{ id, title, done }], done, doneAt, deletedAt,
-                created, updated, order, repeatOf }]
+                created, updated, order, stage, stageAt, repeatOf }]
      habits: [{ id, name, emoji, color, freq, goal, created, archived,
                 log: { "2026-12-16": count } }]
      focus:  { sessions: [{ id, start, end, min, task, title }],
                settings: { focus, short, long, every, autoBreak,
                            autoFocus, sound },
                timer }                              the running pomodoro
-     prefs:  { weekStart, h12, views, calendar, doneOpen }
+     prefs:  { weekStart, h12, views, calendar, board, doneOpen }
    }
 
    "inbox" is the built-in list every task without one lives in. A task's
    `priority` is 0 none, 1 low, 2 medium, 3 high. Times are epoch ms;
    days are ISO dates (see dates.js). A task in the trash keeps everything
-   and gets a `deletedAt`.
+   and gets a `deletedAt`. `stage` is null, "doing" or "waiting": the two
+   board columns a task's dates can't say, and `stageAt` is when it went in.
 
    Completing a repeating task leaves a completed copy behind (`repeatOf`
    points back) and moves the task itself on to its next date, so the
@@ -37,6 +38,8 @@
   var COLOR_KEYS = Object.keys(COLORS);
 
   var PRIORITY_NAMES = ["None", "Low", "Medium", "High"];
+
+  var STAGES = ["doing", "waiting"];
 
   var FOCUS_DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, autoBreak: true, autoFocus: false, sound: true };
 
@@ -65,7 +68,7 @@
       tasks: [],
       habits: [],
       focus: { sessions: [], settings: clone(FOCUS_DEFAULTS), timer: null },
-      prefs: { weekStart: null, h12: null, views: {}, calendar: { mode: "month", done: true, side: true }, doneOpen: {} }
+      prefs: { weekStart: null, h12: null, views: {}, calendar: { mode: "month", done: true, side: true }, board: { limit: 1 }, doneOpen: {} }
     };
   }
 
@@ -102,8 +105,11 @@
       deletedAt: num(t.deletedAt) || null,
       created: num(t.created) || Date.now(),
       updated: num(t.updated) || num(t.created) || Date.now(),
-      order: num(t.order)
+      order: num(t.order),
+      stage: !t.done && STAGES.indexOf(t.stage) >= 0 ? t.stage : null,
+      stageAt: null
     };
+    if (out.stage) out.stageAt = num(t.stageAt) || out.updated;
     if (typeof t.repeatOf === "string" && t.repeatOf) out.repeatOf = t.repeatOf;
     return out;
   }
@@ -213,6 +219,7 @@
         side: p.calendar.side !== false
       };
     }
+    if (p.board && typeof p.board === "object" && [1, 2, 3].indexOf(p.board.limit) >= 0) db.prefs.board.limit = p.board.limit;
     if (p.doneOpen && typeof p.doneOpen === "object") db.prefs.doneOpen = p.doneOpen;
     return db;
   }
@@ -274,6 +281,7 @@
     var t = task(db, id);
     if (!t || t.done || t.deletedAt) return null;
     now = now || Date.now();
+    t.stage = t.stageAt = null;
     if (t.repeat && t.due) {
       var copy = clone(t);
       copy.id = uid();
@@ -322,6 +330,7 @@
     var t = task(db, id);
     if (!t) return null;
     t.deletedAt = null;
+    t.stage = t.stageAt = null;
     if (t.list !== "inbox" && !list(db, t.list)) t.list = "inbox";
     return t;
   }
@@ -343,6 +352,7 @@
     c.done = false;
     c.doneAt = null;
     c.deletedAt = null;
+    c.stage = c.stageAt = null;
     c.created = c.updated = now || Date.now();
     c.order = t.order - 0.5;
     c.subtasks.forEach(function (s) { s.id = uid(); });
@@ -579,6 +589,88 @@
     });
   }
 
+  /* ── Board ────────────────────────────────────────────────────────── */
+
+  // The column a task is in: "later" | "today" | "doing" | "waiting" |
+  // "done" (today's only), or null when it isn't on the board.
+  function columnOf(t, today) {
+    if (t.deletedAt) return null;
+    if (t.done) return dayOf(t.doneAt) === today ? "done" : null;
+    if (t.stage) return t.stage;
+    return t.due && t.due <= today ? "today" : "later";
+  }
+
+  // Later leads with what has no date, newest first: a dated task comes up
+  // by itself on its day, an undated one only if it is seen.
+  function byLater(a, b) {
+    if (!a.due !== !b.due) return a.due ? 1 : -1;
+    return a.due ? byDate(a, b) : a.order - b.order || b.created - a.created;
+  }
+
+  function columns(db, today) {
+    var cols = { later: [], today: [], doing: [], waiting: [], done: [] };
+    db.tasks.forEach(function (t) {
+      var c = columnOf(t, today);
+      if (c) cols[c].push(t);
+    });
+    function byStage(a, b) { return a.stageAt - b.stageAt; }
+    cols.later.sort(byLater);
+    cols.today.sort(byDate);
+    cols.doing.sort(byStage);
+    cols.waiting.sort(byStage);
+    cols.done.sort(function (a, b) { return b.doneAt - a.doneAt; });
+    return cols;
+  }
+
+  /* Move an open or done task to a column (all but "done", which is
+     completeTask's). Only what keeps it out of the column changes: Today
+     dates a task without a date, or with a later one, today; Later drops a
+     date already here, or moves a repeating task to its next date.
+
+     Doing holds `limit` tasks. One too many sends the longest-standing back
+     to Today, and `out` lists those. */
+  function moveTo(db, id, col, o) {
+    var t = task(db, id);
+    if (!t || t.deletedAt || columnOf(t, o.today) === col) return null;
+    var now = o.now || Date.now();
+    if (t.done) reopenTask(db, id, now);
+    var res = { due: t.due, out: [] };
+    t.stage = STAGES.indexOf(col) >= 0 ? col : null;
+    t.stageAt = t.stage ? now : null;
+    t.updated = now;
+    if (col === "today" && !(t.due && t.due <= o.today)) t.due = o.today;
+    if (col === "later" && t.due && t.due <= o.today) {
+      if (t.repeat) t.due = nextDue(t, o.today, o.weekStart);
+      else t.due = t.time = null;
+    }
+    res.dated = t.due !== res.due;
+    res.due = t.due;
+    if (col === "doing") {
+      var others = columns(db, o.today).doing.filter(function (x) { return x !== t; });
+      others.slice(0, Math.max(0, others.length + 1 - o.limit)).forEach(function (x) {
+        moveTo(db, x.id, "today", o);
+        res.out.push(x.id);
+      });
+    }
+    return res;
+  }
+
+  // Days a task has been overdue; the board calls three or more stuck.
+  function overdueDays(t, today) {
+    return !t.done && t.due && t.due < today ? D.diff(t.due, today) : 0;
+  }
+
+  // One of `tasks` by luck, with the odds leaning to priority and overdue.
+  function pickOne(tasks, today, rnd) {
+    var weights = tasks.map(function (t) { return 1 + t.priority + (overdueDays(t, today) ? 1 : 0); });
+    var at = (rnd == null ? Math.random() : rnd) * weights.reduce(function (a, b) { return a + b; }, 0);
+    for (var i = 0; i < tasks.length; i++) {
+      at -= weights[i];
+      if (at < 0) return tasks[i];
+    }
+    return tasks[tasks.length - 1] || null;
+  }
+
   /* ── Habits ───────────────────────────────────────────────────────── */
 
   function addHabit(db, fields, today) {
@@ -720,6 +812,7 @@
         subtasks: [{ title: "Like this step", done: true }, { title: "And this one", done: false }] },
       { title: "Drag a task onto a day in the Calendar to move it", due: D.addDays(today, 1), tags: ["tips"] },
       { title: "Sort what matters in the Matrix: urgent × important", priority: 2, tags: ["tips"] },
+      { title: "Pull one card at a time into Doing on the Board", tags: ["tips"] },
       { title: "Focus on one task for 25 minutes from its ⋯ menu", tags: ["tips"] },
       { title: "Build a habit in Habits: water, reading, a walk…", due: D.addDays(today, 2), priority: 1 }
     ];
@@ -766,6 +859,11 @@
     sortTasks: sortTasks,
     groupTasks: groupTasks,
     reorder: reorder,
+    columnOf: columnOf,
+    columns: columns,
+    moveTo: moveTo,
+    overdueDays: overdueDays,
+    pickOne: pickOne,
     addHabit: addHabit,
     updateHabit: updateHabit,
     deleteHabit: deleteHabit,

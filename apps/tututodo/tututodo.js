@@ -1,17 +1,18 @@
 /* ── Tututodo ────────────────────────────────────────────────────────────
    A to-do list with lists, smart lists, tags, checklists, repeats, a
-   calendar, an Eisenhower matrix, a focus timer and habits.
+   calendar, an Eisenhower matrix, a focus timer, habits and a board.
 
    Everything lives in this browser (localStorage, "tutu.tututodo.v1");
    nothing is sent anywhere. Dates and repeats are in dates.js, reading
    typed details in quickadd.js, the data and its rules in model.js, the
    DOM kit in ui.js and the date picker in picker.js. The other modes are
-   calendar.js, matrix.js, focus.js and habits.js. This file keeps the
-   state, saves it, undoes it, routes between views and draws the task
+   calendar.js, matrix.js, focus.js, habits.js and board.js. This file keeps
+   the state, saves it, undoes it, routes between views and draws the task
    list and the task details.
 
    Routes (the URL hash): #today #week #inbox #all #completed #trash
-   #list/<id> #tag/<name> for tasks, and #calendar #matrix #focus #habits. */
+   #list/<id> #tag/<name> for tasks, and #calendar #matrix #focus #habits
+   #board. */
 (function () {
   "use strict";
 
@@ -184,7 +185,8 @@
     { id: "calendar", name: "Calendar", icon: "calendar" },
     { id: "matrix", name: "Matrix", icon: "matrix" },
     { id: "focus", name: "Focus", icon: "focus" },
-    { id: "habits", name: "Habits", icon: "habits" }
+    { id: "habits", name: "Habits", icon: "habits" },
+    { id: "board", name: "Board", icon: "board" }
   ];
 
   var app = {
@@ -201,7 +203,7 @@
   function parseRoute(hash) {
     var r = String(hash || "").replace(/^#\/?/, "");
     try { r = decodeURIComponent(r); } catch (e) { /* leave as is */ }
-    if (r === "calendar" || r === "matrix" || r === "focus" || r === "habits") return { mode: r };
+    if (r !== "tasks" && MODES.some(function (m) { return m.id === r; })) return { mode: r };
     if (SMART[r]) return { mode: "tasks", view: { kind: SMART[r].kind }, route: r };
     var m = /^list\/(.+)$/.exec(r);
     if (m && M.list(db, m[1])) return { mode: "tasks", view: { kind: "list", id: m[1] }, route: r };
@@ -503,7 +505,7 @@
 
   /* ── Task rows ───────────────────────────────────────────────────── */
   // o: { drop: is a reorder target, compact, showList, noDate, fkey,
-  //      onCheck, onOpen, extra, drag }
+  //      noStage, onCheck, onOpen, extra, drag }
   function taskRow(t, o) {
     o = o || {};
     var cls = "div.task";
@@ -535,6 +537,7 @@
     }, icon("check"));
 
     var meta = [];
+    if (t.stage && !o.noStage) meta.push(h("span.meta.meta-stage.is-" + t.stage, { text: t.stage === "doing" ? "Doing" : "Waiting" }));
     if (t.subtasks.length) {
       var doneSubs = t.subtasks.filter(function (s) { return s.done; }).length;
       meta.push(h("span.meta.meta-subs", { title: doneSubs + " of " + t.subtasks.length + " steps done" }, icon("checklist"), doneSubs + "/" + t.subtasks.length));
@@ -1670,7 +1673,7 @@
     } else if (k === "?") {
       e.preventDefault();
       $("dlg-keys").showModal();
-    } else if (k >= "1" && k <= "5") {
+    } else if (k >= "1" && k <= String(MODES.length)) {
       var m = MODES[+k - 1];
       go(m.id === "tasks" ? app.lastTaskRoute : m.id);
     }
@@ -1695,6 +1698,7 @@
     openTask: openTask,
     selected: function () { return app.selected; },
     toggleTask: toggleTask,
+    trashTask: trashTask,
     addTask: addTask,
     fieldsFrom: fieldsFrom,
     taskRow: taskRow,

@@ -33,7 +33,8 @@ apps/
     index.html  tututodo.css  tututodo.js       # page, styles, state + wiring
     dates.js  quickadd.js  model.js             # day maths, quick-add parser, data
     ui.js  picker.js                            # menus, popovers, drag, date picker
-    calendar.js  matrix.js  focus.js  habits.js # the other four views
+    calendar.js  matrix.js  focus.js            # the other views
+    habits.js  board.js
 ```
 
 No build step and no external requests: plain static files. The one
@@ -321,8 +322,8 @@ and `togglePeriod(isoDate)` for driving the app from a test harness.
 A to-do list and planner in the spirit of TickTick. Tasks live in lists, with
 smart lists for Today, Next 7 Days, Inbox and All; each task can have a due
 date and time, a priority, tags, notes, a checklist and a repeat. Around the
-list sit four more views: a month/week **calendar**, an **Eisenhower matrix**,
-a **focus timer** and a **habit tracker**. It is a plain page: no
+list sit five more views: a month/week **calendar**, an **Eisenhower matrix**,
+a **focus timer**, a **habit tracker** and a **board**. It is a plain page: no
 notifications, no install, no account.
 
 **Everything stays in the browser**, in `localStorage` under
@@ -369,8 +370,8 @@ into another group of a list (a day, a priority, a list) a task takes that
 group's value; dropped within its own group it changes place, and a list
 sorted by date, priority or title switches to sorting by hand. In the
 sidebar, Today makes a task due today, Next 7 Days due tomorrow, a list or tag
-files it there and the Trash deletes it. Calendar days and matrix boxes are
-drop targets too.
+files it there and the Trash deletes it. Calendar days, matrix boxes and board
+columns are drop targets too.
 
 #### Matrix
 
@@ -379,6 +380,36 @@ tomorrow. Dropping a task in a box sets its priority (high for *Do first*,
 medium for *Schedule*, low for *Delegate*, none for *Later*); moving it into
 an urgent box makes it due today, and moving it out of one clears its date (a
 repeating task moves on to its first date after tomorrow instead).
+
+#### Board
+
+A kanban board shaped for ADHD: little to look at, one thing at a time.
+
+| Column | Holds | A card moved here |
+| --- | --- | --- |
+| **Later** | no date, or a date to come | loses a date already here (a repeating task moves to its next one) |
+| **Today** | due today or overdue | becomes due today, unless it is overdue already |
+| **Doing** | what is being worked on | gets `stage: "doing"` |
+| **Waiting** | stuck on someone else | gets `stage: "waiting"` |
+| **Done** | ticked off today | is ticked off |
+
+Later, Today and Done are read from the task, so the board and the lists always
+agree; only Doing and Waiting are stored, and show as a badge in the lists.
+Cards move by dragging or from their ⋯ menu. On phones the board shows a column
+at a time, and the tabs above it take drops.
+
+- **Doing holds one card** (or two or three, set from its count). One too many
+  sends the longest-standing back to Today.
+- **Pick for me** moves a card from Today to Doing by luck, leaning to priority
+  and overdue ones. Pressing it again swaps the pick for another.
+- **Low energy** and **5 minutes** show only the Later and Today cards tagged
+  `#low-energy` or `#5min`. They are ordinary tags, so quick add takes them.
+  The filter isn't saved, so it can't go on hiding tasks unnoticed.
+- **Stuck** marks cards in Today that are three or more days overdue, and offers
+  to break them into steps, move them to Later or drop them.
+- Later is folded to five cards, undated ones first and newest at the top.
+- Finishing a card sets off some confetti (not with reduced motion) and counts
+  the day so far.
 
 #### Focus and habits
 

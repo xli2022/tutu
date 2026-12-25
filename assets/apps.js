@@ -30,8 +30,8 @@ window.TUTU_APPS = [
     tagline: "Your tasks, sorted",
     blurb:
       "Lists, due dates, priorities, repeats and quick add that reads \"call mum " +
-      "fri 5pm !!\". Plus a calendar, an Eisenhower matrix, a focus timer and " +
-      "habits. Everything stays in your browser.",
+      "fri 5pm !!\". Plus a calendar, an Eisenhower matrix, a focus timer, " +
+      "habits and an ADHD-friendly board. Everything stays in your browser.",
     tags: ["Productivity", "Planner"],
     color: "#7fe0b6",
     icon: "check",

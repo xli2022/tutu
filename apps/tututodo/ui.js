@@ -53,6 +53,11 @@
     matrix: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
     focus: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>',
     habits: '<path d="M12 21v-8"/><path d="M12 13c0-4 2.5-7 7.5-7 0 4.5-3 7-7.5 7z"/><path d="M12 15.5c0-3.5-2-6-6.5-6 0 3.8 2.6 6 6.5 6z"/>',
+    board: '<rect x="3.5" y="4" width="4.6" height="16" rx="1.6"/><rect x="9.7" y="4" width="4.6" height="10" rx="1.6"/><rect x="15.9" y="4" width="4.6" height="13" rx="1.6"/>',
+    battery: '<rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21.5 10.8v2.4"/><rect class="f" x="5.6" y="10" width="3.4" height="4" rx="1"/>',
+    bolt: '<path d="M13 3L5.5 13.5H11L10 21l8-11h-5.5z"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle class="f" cx="8.6" cy="8.6" r="1.5"/><circle class="f" cx="15.4" cy="8.6" r="1.5"/><circle class="f" cx="12" cy="12" r="1.5"/><circle class="f" cx="8.6" cy="15.4" r="1.5"/><circle class="f" cx="15.4" cy="15.4" r="1.5"/>',
+    hourglass: '<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v3.2c0 2.4 4 3.6 4 5.3s-4 2.9-4 5.3v3.2M16 3.5v3.2c0 2.4-4 3.6-4 5.3s4 2.9 4 5.3v3.2"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
     week: '<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 15h8"/>',
     inbox: '<path d="M3.5 13.5l2.6-7.2A2 2 0 0 1 8 5h8a2 2 0 0 1 1.9 1.3l2.6 7.2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5"/>',
@@ -293,7 +298,7 @@
   /* A mouse drags once it moves 6px; a finger after a 350ms press (moving
      sooner is a scroll). Targets are elements with data-drop; the view
      says what each accepts. Holding near the top or bottom of the
-     scrolling area scrolls it. */
+     scrolling area scrolls it, and near the sides of a [data-hscroll]. */
   var dragging = null;
   var swallowClick = false;
 
@@ -421,6 +426,13 @@
       var edge = 44;
       if (d.y < r.top + edge) box.scrollTop -= Math.ceil((r.top + edge - d.y) / 4);
       else if (d.y > r.bottom - edge) box.scrollTop += Math.ceil((d.y - (r.bottom - edge)) / 4);
+    }
+    var wide = el && el.closest("[data-hscroll]");
+    if (wide) {
+      var w = wide.getBoundingClientRect();
+      var side = 36;
+      if (d.x < w.left + side) wide.scrollLeft -= Math.ceil((w.left + side - d.x) / 3);
+      else if (d.x > w.right - side) wide.scrollLeft += Math.ceil((d.x - (w.right - side)) / 3);
     }
     d.raf = requestAnimationFrame(scrollLoop);
   }
