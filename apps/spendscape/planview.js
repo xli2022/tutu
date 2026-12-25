@@ -464,7 +464,8 @@
         var done = x.put >= x.monthly - 0.005;
         if (!live || done) {
           var s = el("span", "env-status" + (done ? " is-good" : ""), b);
-          el("span", null, s, done ? "Put away ✓" : "Not yet");
+          if (done) { el("span", "env-status-word", s, "Put away"); el("span", null, s, "✓"); }
+          else el("span", null, s, "Not yet");
         }
         if (live) {
           var t = button("tool goal-put", li, done ? "Undo" : "Put away", function () {
@@ -619,7 +620,9 @@
         v.income = income;
         if (!hasPlan() && !(v.split.needs + v.split.wants > 0)) apply(P.SPLITS[0]);
       }
-      if (v.split.needs + v.split.wants + v.split.savings === 0 && v.income > 0) apply(P.SPLITS[0]);
+      // Until they set the pots themselves, a first split follows the income.
+      var follow = v.split.needs + v.split.wants + v.split.savings === 0;
+      if (follow && v.income > 0) apply(P.SPLITS[0]);
       function apply(s) {
         ["needs", "wants", "savings"].forEach(function (g) { v.split[g] = Math.round(v.income * s[g] / 100); });
         v.split.wants += Math.round(v.income) - v.split.needs - v.split.wants - v.split.savings;
@@ -627,7 +630,7 @@
       clear(host);
       var inc = el("div", "split-income", host);
       el("span", "split-label", inc, "Comes in each month");
-      stepper(inc, "what comes in", function () { return v.income; }, function (n) { v.income = n; sync(); });
+      stepper(inc, "what comes in", function () { return v.income; }, function (n) { v.income = n; if (follow) { apply(P.SPLITS[0]); redraw(); } else sync(); });
 
       var bar = el("div", "split-bar", host);
       bar.setAttribute("role", "img");
@@ -644,7 +647,7 @@
         el("strong", null, n, g.name);
         pcts[g.id] = el("span", "split-pct", n);
         el("small", null, t, g.what);
-        steps[g.id] = stepper(row, g.name, function () { return v.split[g.id]; }, function (x) { v.split[g.id] = x; sync(); });
+        steps[g.id] = stepper(row, g.name, function () { return v.split[g.id]; }, function (x) { v.split[g.id] = x; follow = false; sync(); });
       });
 
       var from = el("div", "split-from", host);
@@ -652,13 +655,14 @@
       var usual = P.suggest(state.all, app.data(), nowKey());
       if (usual && !usual.noPay) {
         button("tool", from, "What you do now", function () {
+          follow = false;
           v.split = P.copy(usual.split);
           if (!v.income) v.income = usual.income;
           v.split.savings = Math.max(0, v.income - v.split.needs - v.split.wants);
           redraw();
         });
       }
-      P.SPLITS.forEach(function (s) { button("tool", from, s.name, function () { apply(s); redraw(); }); });
+      P.SPLITS.forEach(function (s) { button("tool", from, s.name, function () { follow = false; apply(s); redraw(); }); });
 
       var note = el("p", "split-note", host), fix;
       note.setAttribute("aria-live", "polite");

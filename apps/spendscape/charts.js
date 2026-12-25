@@ -346,11 +346,25 @@
     if (this.hoverIndex >= d.keys.length) this.clearHover();
   };
 
+  // Room for the axis: as wide as its longest amount ("−CHF 300K").
+  function gutter(w, ticks, short) {
+    var most = 0;
+    ticks.forEach(function (v) { most = Math.max(most, String(short(Math.abs(v))).length + (v < 0 ? 1 : 0)); });
+    return Math.max(w < 420 ? 44 : 54, Math.ceil(most * 6.8) + 12);
+  }
+
   Timeline.prototype.measure = function () {
+    var self = this;
     var w = Math.max(280, this.plot.clientWidth || 600);
     var ph = this.opts.height ? this.opts.height(w) : (w < 560 ? 210 : 290);
     var n = Math.max(1, this.data.keys.length);
-    var left = w < 420 ? 44 : 54, right = 10, top = 24, bottom = 40;
+    // The tallest it can get, so showing and hiding series never moves the axis.
+    var tall = 0;
+    this.data.keys.forEach(function (k, i) {
+      tall = Math.max(tall, self.data.series.reduce(function (sum, x) { return sum + Math.max(0, x.values[i] || 0); }, 0));
+    });
+    var left = gutter(w, niceTicks(0, tall || 1, ph < 240 ? 4 : 5).ticks, this.opts.short || this.opts.money || String);
+    var right = 10, top = 24, bottom = 40;
     var pw = Math.max(40, w - left - right);
     var band = pw / n;
     this.L = {
@@ -850,7 +864,8 @@
     this.handleR.setAttribute("aria-valuetext", this.opts.describe ? this.opts.describe({ from: this.sel.to, to: this.sel.to }) : "");
     this.label.textContent = this.opts.describe ? this.opts.describe(this.sel) : "";
     var mid = (a + b) / 2;
-    this.label.style.left = clamp(mid, 60, L.w - 60) + "px";
+    var half = Math.max(60, this.label.offsetWidth / 2 + 2);
+    this.label.style.left = clamp(mid, half, Math.max(half, L.w - half)) + "px";
   };
 
   Brush.prototype.down = function (e) {
@@ -991,7 +1006,13 @@
     var d = this.data, self = this, n = d.keys.length;
     var w = Math.max(260, this.plot.clientWidth || 500);
     var ph = w < 520 ? 200 : 280;
-    var left = w < 420 ? 44 : 54, top = 14, bottom = 38;
+    var hi = 0, lo = 0;
+    for (var i = 0; i < n; i++) {
+      hi = Math.max(hi, d.income[i], d.net[i]);
+      lo = Math.min(lo, -d.spent[i], d.net[i]);
+    }
+    var ticks = niceTicks(lo, hi || 1, ph < 200 ? 4 : 5);
+    var top = 14, bottom = 38, left = gutter(w, ticks.ticks, this.opts.short || String);
     var band = (w - left - 10) / Math.max(1, n);
     this.L = { w: w, left: left, top: top, ph: ph, pw: w - left - 10, band: band, barW: Math.max(2, Math.min(22, band * 0.56)) };
     var L = this.L;
@@ -999,12 +1020,6 @@
     this.svg.setAttribute("width", w);
     this.svg.setAttribute("height", top + ph + bottom);
 
-    var hi = 0, lo = 0;
-    for (var i = 0; i < n; i++) {
-      hi = Math.max(hi, d.income[i], d.net[i]);
-      lo = Math.min(lo, -d.spent[i], d.net[i]);
-    }
-    var ticks = niceTicks(lo, hi || 1, ph < 200 ? 4 : 5);
     var Y = function (v) { return top + (ticks.hi - v) / (ticks.hi - ticks.lo) * ph; };
     this.Y = Y;
     clear(this.gGrid);
@@ -1384,18 +1399,18 @@
 
     // Labels: centred on their node, but at least a line apart -- pushed
     // down first, then back up from the bottom edge if that overflowed.
-    function place(nodes, minGap) {
+    function place(nodes, minGap, foot) {
       var ys = nodes.map(function (n) { return n.y + n.h / 2; });
       var i, last = ys.length - 1;
       for (i = 1; i <= last; i++) if (ys[i] < ys[i - 1] + minGap) ys[i] = ys[i - 1] + minGap;
-      if (ys[last] > h - 10) {
-        ys[last] = h - 10;
+      if (ys[last] > h - foot) {
+        ys[last] = h - foot;
         for (i = last - 1; i >= 0; i--) if (ys[i] > ys[i + 1] - minGap) ys[i] = ys[i + 1] - minGap;
       }
       return ys;
     }
     var lineH = compact ? 13 : 15;
-    var ly = place(left, lineH * 2.2);
+    var ly = place(left, lineH * 2.2, lineH + 6);
     left.forEach(function (n, i) {
       var t = svgEl("text", { x: x0 - 8, y: r1(ly[i] - 2), "text-anchor": "end", class: "sk-name" }, gLabels);
       t.textContent = truncate(n.name, compact ? 14 : 20);
@@ -1404,13 +1419,17 @@
     });
     var midLabel = svgEl("text", { x: x1 + nodeW / 2, y: r1(Math.max(12, mid.y - 4)), "text-anchor": "middle", class: "sk-value" }, gLabels);
     midLabel.textContent = money(total);
-    var ry = place(right, compact ? lineH : lineH * 1.25);
+    var ry = place(right, compact ? lineH : lineH * 1.25, 10);
     right.forEach(function (n, i) {
       var t = svgEl("text", { x: x2 + nodeW + 8, y: r1(ry[i] + 4), class: "sk-name" }, gLabels);
       var name = svgEl("tspan", null, t);
       name.textContent = (n.icon ? n.icon + " " : n.kind === "saved" ? "🐷 " : "") + truncate(n.name, compact ? 13 : 18);
       var val = svgEl("tspan", { class: "sk-value", dx: 6 }, t);
       val.textContent = compact ? (self.opts.short || money)(n.value) : money(n.value);
+      // A long name gives way to its amount.
+      for (var keep = Math.min(n.name.length, compact ? 13 : 18) - 1; keep > 3 && t.getComputedTextLength() > labelR - 20; keep--) {
+        name.textContent = (n.icon ? n.icon + " " : n.kind === "saved" ? "🐷 " : "") + truncate(n.name, keep);
+      }
     });
   };
 
@@ -1486,7 +1505,7 @@
       total += p.size;
       rows += Math.max(1, p.list.length);
     });
-    if (!(total > 0)) return;
+    if (!(total > 0) || !pots.length) return;
     var rowH = compact ? 24 : 28, headH = 26, gap = 5;
     var h = Math.max(compact ? 380 : 420, rows * rowH + pots.length * headH + 20);
     var node = 9, x0 = 0, x1 = Math.round(w * (compact ? 0.25 : 0.33)), x2 = w - (compact ? 176 : 250) - node;
